@@ -24,7 +24,8 @@
 <p align="center">
   <a href="https://arxiv.org/abs/2610.35309"><img src="https://img.shields.io/badge/arXiv-2610.35309-b31b1b.svg" alt="arXiv"></a>
   <a href="https://arxiv.org/pdf/2610.35309"><img src="https://img.shields.io/badge/Paper-PDF-blue.svg" alt="Paper PDF"></a>
-  <a href="https://github.com/jimmy-yilong-li/CrossInfer"><img src="https://img.shields.io/badge/Code-GitHub-181717.svg?logo=github" alt="Code"></a>
+  <a href="https://huggingface.co/thinkingmachines/Inkling-2-Mini"><img src="https://img.shields.io/badge/Model-Inkling--2--Mini-6D28D9" alt="Inkling-2-Mini model card"></a>
+  <a href="#-news"><img src="https://img.shields.io/badge/Scheduler-SDEP_v3-007D77" alt="SDEP v3 news"></a>
   <a href="#-citation"><img src="https://img.shields.io/badge/Cite-BibTeX-green.svg" alt="BibTeX"></a>
 </p>
 
@@ -38,13 +39,13 @@
 </p>
 
 <p align="center">
-  <b>One stream state. Every engine on the chip.</b><br>
-  CrossInfer runs multimodal LLMs on the CPU, GPU and NPU of an edge SoC <i>at the same time</i>:<br>
-  <b>4.1× faster tail first tokens · every first token under one second · up to 2.48× throughput</b>
+  <b>The GPU takes the next frame while the CPU keeps answering.</b><br>
+  CrossInfer lets the two engines share a video stream’s history and continue each other’s work.
 </p>
 
 <p align="center">
-  <a href="#-results-at-a-glance">Results</a> ·
+  <a href="#-news"><b>Latest news</b></a> ·
+  <a href="#-results-at-a-glance">Paper results</a> ·
   <a href="#-why-crossinfer">Why CrossInfer</a> ·
   <a href="#%EF%B8%8F-how-crossinfer-works">How It Works</a> ·
   <a href="#-more-results">More Results</a> ·
@@ -55,11 +56,21 @@
 
 ## 🔥 News
 
+**November 29, 2026 · Apple Silicon development preview**
+
+| 🧠 Inkling-2-Mini | ⇄ SDEP v3 |
+| :--- | :--- |
+| CrossInfer now runs Thinking Machines Lab’s **26.4B multimodal model** with a native Metal vision encoder and Metal or Arm CPU text generation. On a **64 GB M4 Max**, one answer decoded at **about 50 tokens/s** after a **32,768-token prefix**. | When a new frame arrives, Metal can hand a live answer to the CPU and start ingesting the frame. Once Metal is free, the answer can move back at a token boundary and join other answers in a GPU batch. |
+
+The Inkling runtime and SDEP v3 are running in our development build. The Quick Start below builds the public paper implementation.
+
 - **[2026-11]** 🚀 **27B and counting.** Qwen3.6-27B and Qwen3.8-27B run with **17.5% higher throughput** and **22.8% lower** mean time to first token.
 - **[2026-10]** ⚡ **Sub-second first tokens on live video.** SDEP drops p95 time to first token on Apple M4 Max from **3.56 s to 0.86 s**.
 - **[2026-10]** 📄 The paper is out on [arXiv](https://arxiv.org/abs/2610.35309).
 
 ## 🏆 Results at a Glance
+
+Highlights from the paper’s streaming and multi-engine experiments.
 
 <p align="center">
   <img src="assets/comparison.png" width="100%" alt="CrossInfer versus baseline: 4.1x faster tail first token, 3.0x faster average first token, 4.6x faster first token after handoff, 2.48x throughput">
@@ -151,75 +162,44 @@ Edge SoCs combine CPUs, GPUs, and NPUs, yet runtimes for multimodal large langua
 
 | Device (SoC) | Vision | Language engines | State continuation |
 |---|---|---|---|
+| Apple M4 Max · Inkling development preview | Native Metal | Metal and Arm NEON CPU | SDEP v3 moves live answers in both directions |
 | Mac Studio (Apple M4 Max) | Core ML on the ANE, or MLX | ggml on CPU and Metal | ✅ CPU ↔ Metal contexts · ✅ Metal → CPU prefilled answers |
 | Orange Pi 5 Ultra (Rockchip RK3588) | RKNN on the NPU | MNN on CPU and Mali-G610 | ✅ GPU → CPU KV import |
 | Rubik Pi 3 (Qualcomm QCS6490) | ONNX Runtime QNN on the Hexagon NPU | MNN on CPU and Adreno 643 | ✅ GPU → CPU KV import |
 
-**Models evaluated:** Qwen2.5-VL-3B · Qwen3.5 0.8B–9B · Qwen3.6-27B · Qwen3.8-27B · LLaVA-OneVision 0.5B / 7B · FastVLM 0.5B / 1.5B
+**Other evaluated models:** Qwen2.5-VL-3B · Qwen3.5 0.8B–9B · Qwen3.6-27B · Qwen3.8-27B · LLaVA-OneVision 0.5B / 7B · FastVLM 0.5B / 1.5B
 
 ## 🚀 Quick Start
 
+Build the public Apple Silicon reference libraries with CMake and the Xcode command-line tools.
+
 ```bash
-# Build the Apple runtime and the IOSurface bridge
 make -C crane
 cmake -S tools/edgeflow_llm_runtime -B build/runtime -DGGML_NATIVE=ON -DGGML_BLAS=ON -DGGML_BLAS_VENDOR=Apple
 cmake --build build/runtime --target edgeflow_llm edgeflow_coreml_surface -j 4
+```
 
-# Stream a video through CrossInfer with SDEP
-PYTHONPATH=src:tools:. python tools/evaluate_mac_stream.py \
-  --manifest video.json --output run --model model.gguf --hf processor/ \
-  --library build/runtime/libedgeflow_llm.dylib \
-  --coreml-package visual.mlpackage --surface-library build/runtime/libedgeflow_coreml_surface.dylib
+With the Mac Python dependencies installed, these model-free tests exercise context snapshots and the queue that passes visual features between engines.
+
+```bash
+python3 -m pytest -q tests/test_crossinfer_root_state.py tests/test_surface_session.py
 ```
 
 ## 📦 What's Inside
 
-| Area | Components |
-|---|---|
-| 🧭 SDEP | Phase-cost projection, engine-progress tracking, rate-aware answering capacity and ingestion placement |
-| 🍎 Apple Silicon | Native CPU/Metal sessions, context and prefilled-answer handoff, Core ML surface output, shared-buffer leases and TABM interfaces |
-| 📱 Qualcomm QCS6490 | QNN/HTP visual execution adapters and native position handling on the shared MNN state interfaces |
-| 🔗 Shared runtime | Token buffers, worker protocol, retained contexts, KV state transfer and reusable scheduling primitives |
-| 📏 Evaluation | Retained-history Metal/SDEP comparison, serial references, phase-cost calibration and resource monitoring |
+This repository provides a selected **reference implementation** of CrossInfer's runtime components. It is **not a complete reproduction package** for the paper.
 
-```text
-src/edgeflow_split/state_planner.py SDEP projection, progress and rate-aware capacity
-src/edgeflow_split/state_costs.py   Phase-cost tables
-src/edgeflow_split/                Apple session, state, surface and buffer interfaces
-tools/edgeflow_llm_runtime/        Native CPU/Metal runtime and bundled llama.cpp/ggml
-tools/mac_fastvlm_*                Native language and Core ML surface adapters
-tools/evaluate_mac_stream.py      Retained-history evaluation
-tools/run_mac_monitored.py        Memory limits and resource telemetry
-crane/                            IOSurface bridge
-QCS6490/edgeflow_qcs6490/          Qualcomm visual execution and position support
-RK3588/edgeflow_rk3588/runtime/    Shared MNN worker and state management (RK3588 and QCS6490)
-tests/                            Component tests
-assets/                           Figures for this page
-```
+| Public component | What to explore |
+| --- | --- |
+| [Apple language runtime](tools/edgeflow_llm_runtime/include/edgeflow_llm/edgeflow_llm.h) | The C interface for CPU and Metal sessions, KV state, and generation. |
+| [Session bindings](src/edgeflow_split/crossinfer_session.py) | How Python code exports a context, forks a sequence, and continues generation. |
+| [Core ML visual features](src/edgeflow_split/coreml_surface.py) | How the visual encoder hands its output to the language runtime through an IOSurface. |
+| [Shared MNN state](RK3588/edgeflow_rk3588/runtime/tabm/retained_lane.py) | Retained inference state used by the Rockchip RK3588 and Qualcomm QCS6490 runtimes. |
 
 <details>
-<summary><b>🔬 Reproduce</b></summary>
-<br>
+<summary><b>🔬 How the Mac experiments were evaluated</b></summary>
 
-**Mac evaluation.** [`tools/evaluate_mac_stream.py`](tools/evaluate_mac_stream.py) compares Metal-only execution with context reuse (**C**) against SDEP (**P**), where Metal prefills each query and the CPU continues decoding. Both arms share the visual backend and input history: Core ML vision writes into IOSurface leases that TABM hands to the language engines. Independent serial runs supply phase costs and token/logit references. Every arm warms all workload shapes and generates the full token budget, and three repeats alternate the C/P order.
-
-**Inputs.** A GGUF language model, its Hugging Face processor, a fixed-grid Core ML visual export, and a manifest such as:
-
-```json
-{"stream_id":"video","frames":[{"event_id":"f1","frame":"frames/0001.jpg","arrival_offset_s":0}],"queries":[{"event_id":"q1","question":"Describe the scene.","bound_version":1,"arrival_offset_s":0,"max_response_tokens":128}]}
-```
-
-Frame paths are relative to the manifest; add frames and queries to describe a backlog or a timed stream. The evaluation environment uses `numpy`, `Pillow`, `transformers`, `torch`, `torchvision` and `psutil`.
-
-**Qwen3.5-family models.** Add `--model-family qwen35 --visual-metadata export.json` and build the runtime against a compatible llama.cpp source via `EDGEFLOW_LLAMA_ROOT`. `--factors` supplies measured co-running coefficients.
-
-**Outputs.** Receipts include stage timestamps, per-query time to first token and completion latency, output lengths, state transfers, pointer identities and token/logit comparisons; `summary.json` reports each repeat.
-
-**Monitoring.** `tools/run_mac_monitored.py --help` wraps a run with memory limits and CPU/GPU telemetry; use monitor `--output monitored` and child `--output monitored/result`.
-
-**RK3588 and QCS6490.** The MNN worker builds against MNN, and the QNN adapter uses ONNX Runtime with the QNN execution provider. The shared MNN components under `RK3588/` power both boards.
-
-**SDEP core.** [`state_planner.py`](src/edgeflow_split/state_planner.py) takes measured phase costs and co-running factors, and [`rk_stage_planner.py`](RK3588/edgeflow_rk3588/runtime/tabm/rk_stage_planner.py) places ingestion from vision and interference costs. The native C API is in [`edgeflow_llm.h`](tools/edgeflow_llm_runtime/include/edgeflow_llm/edgeflow_llm.h).
+The paper compares Metal-only execution with context reuse against SDEP placement, where Metal prefills a query and the CPU continues decoding. Both arms use the same frame history and Core ML visual backend. Independent serial runs supply phase timings and reference tokens. The evaluation warms the workload shapes, alternates the two configurations over three repeats, and records time to first token, completion latency and output agreement.
 
 </details>
 
