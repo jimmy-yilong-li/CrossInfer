@@ -58,9 +58,9 @@
 
 **December 7, 2026 · Native runtime progress**
 
-| 📦 CIX packages | ⇄ SDEP v3 live batching | 🛡️ Serving hardening |
+| 📦 CIX packages | ⇄ SDEP v3 live batching | ⚡ Inkling-2-Mini cross-accelerator inference optimization |
 | :--- | :--- | :--- |
-| The runtime opens production-size Inkling-2-Mini from a **single-file CIX package** (v1.0 draft). Large weight and scale planes stay **file-backed**, and the released **NVFP4 and MXFP8 experts run without re-quantization**. | Concurrent answers now **share each Metal decode step**, and an answer can still move between Metal and the CPU at a token boundary. | KV-pool growth is **transactional**, every chat generation ends through **one completion path**, and a failed step or move **fails only its own query**. Failure-injection tests cover the scheduler, and CI runs on macOS and Linux. |
+| The runtime opens production-size Inkling-2-Mini from a **single-file CIX package** (v1.0 draft). Large weight and scale planes stay **file-backed**, and the released **NVFP4 and MXFP8 experts run without re-quantization**. | Concurrent answers now **share each Metal decode step**, and an answer can still move between Metal and the CPU at a token boundary. | Inkling-2-Mini inference is optimized for each accelerator on the Mac: **hand-written Metal kernels** on the GPU, **Arm NEON and Accelerate** on the CPU, and an optional **Core ML vision encoder on the Neural Engine**. The GPU and CPU engines read **one copy of the weights and KV** in unified memory. |
 
 The native runtime is in private development and will be released in this repository once it is complete. The [runtime architecture](#-runtime-architecture) and [progress](#-progress) sections below describe it.
 
