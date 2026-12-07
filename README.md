@@ -56,6 +56,14 @@
 
 ## 🔥 News
 
+**December 7, 2026 · Native runtime progress**
+
+| 📦 CIX packages | ⇄ SDEP v3 live batching | 🛡️ Serving hardening |
+| :--- | :--- | :--- |
+| The runtime opens production-size Inkling-2-Mini from a **single-file CIX package** (v1.0 draft). Large weight and scale planes stay **file-backed**, and the released **NVFP4 and MXFP8 experts run without re-quantization**. | Concurrent answers now **share each Metal decode step**, and an answer can still move between Metal and the CPU at a token boundary. | KV-pool growth is **transactional**, every chat generation ends through **one completion path**, and a failed step or move **fails only its own query**. Failure-injection tests cover the scheduler, and CI runs on macOS and Linux. |
+
+The native runtime is in private development and will be released in this repository once it is complete. The [runtime architecture](#-runtime-architecture) and [progress](#-progress) sections below describe it.
+
 **November 29, 2026 · Apple Silicon development preview**
 
 | 🧠 Inkling-2-Mini | ⇄ SDEP v3 |
@@ -67,6 +75,27 @@ The Inkling runtime and SDEP v3 are running in our development build. The Quick 
 - **[2026-11]** 🚀 **27B and counting.** Qwen3.6-27B and Qwen3.8-27B run with **17.5% higher throughput** and **22.8% lower** mean time to first token.
 - **[2026-10]** ⚡ **Sub-second first tokens on live video.** SDEP drops p95 time to first token on Apple M4 Max from **3.56 s to 0.86 s**.
 - **[2026-10]** 📄 The paper is out on [arXiv](https://arxiv.org/abs/2610.35309).
+
+## 🧩 Runtime Architecture
+
+<p align="center">
+  <img src="assets/runtime_architecture_v3.png" width="100%" alt="CrossInfer native runtime architecture. Entry points send queries to SDEP v3, which places each query on the Metal 3 engine, in a Metal batch or on the CPU engine. Vision runs on Metal or on an optional Neural Engine sidecar. Both engines read one paged KV pool in unified memory.">
+</p>
+
+SDEP v3 keeps a versioned stream context, so a new frame never changes the version an answer is reading. It places each query on Metal, in a Metal batch or on the CPU, lets concurrent answers share one Metal step, and moves answers between the engines at token boundaries. Both engines read the same weights and paged KV in unified memory, so a move shares the full KV instead of copying it. The diagram source is [`assets/runtime_architecture_v3.svg`](assets/runtime_architecture_v3.svg).
+
+## 📈 Progress
+
+| Area | Status | Scope |
+| :--- | :--- | :--- |
+| Native Metal and CPU engines | ✅ Done | Inkling-2-Mini text and vision · hand-written MSL kernels · Arm NEON + Accelerate |
+| Model packages | ✅ Done | CIX (v1.0 draft, single file) and CIM1 (`.cimp`) · native NVFP4/MXFP8 experts |
+| SDEP v3 scheduling | ✅ Done | Versioned stream context · token-boundary handoff in both directions · live batching |
+| Serving correctness | ✅ Done | Transactional KV growth · one chat completion path · per-query failure isolation · CI on macOS and Linux |
+| Neural Engine vision | 🚧 Partly done | Optional Core ML route with Metal fallback · next: bind each sidecar to its vision package, mask padded inputs |
+| Load-time validation | ⏭️ Next | Check block scales on every package load path |
+| Long-context and decode performance | ⏭️ Next | Profiling at 32K and faster decode |
+| Serving and apps | ⏭️ Planned | A serving API and client apps on top of the runtime |
 
 ## 🏆 Results at a Glance
 

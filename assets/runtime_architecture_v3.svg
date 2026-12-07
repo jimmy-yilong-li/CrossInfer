@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="890" viewBox="0 0 1400 890" role="img" aria-labelledby="title description">
+  <title id="title">CrossInfer native runtime architecture with SDEP v3</title>
+  <desc id="description">Entry points send queries to SDEP v3, which keeps a versioned stream context, places each query on Metal, in a Metal batch or on the CPU, batches concurrent answers into one Metal step, and moves answers between Metal and the CPU at token boundaries. Video frames are encoded by the Metal vision encoder or, optionally, by a Core ML sidecar on the Neural Engine that falls back to Metal. The Metal and CPU engines share one paged KV pool in unified memory, so a move does not copy the full KV. Packages are compiled offline and mapped once at load. This is a conceptual block diagram, not a measured timeline.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse">
+      <path d="M0 0 L8 4 L0 8Z" fill="#6b7d90"/>
+    </marker>
+    <style>
+      .label { font: 12px Verdana, sans-serif; fill: #596b7c; letter-spacing: 1.5px; }
+      .heading { font: 600 18px Verdana, sans-serif; fill: #192e43; }
+      .sub { font: 12.5px Verdana, sans-serif; fill: #596b7c; }
+      .title { font: 600 14px Verdana, sans-serif; fill: #192e43; }
+      .body { font: 12.5px Verdana, sans-serif; fill: #4d6276; }
+      .pill { font: 13px Verdana, sans-serif; fill: #192e43; }
+      .note { font: italic 12px Verdana, sans-serif; fill: #6b7d90; }
+      .flow { fill: none; stroke: #6b7d90; stroke-width: 1.6; marker-end: url(#arrow); }
+      .both { fill: none; stroke: #6b7d90; stroke-width: 1.6; marker-start: url(#arrow); marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect width="1400" height="890" rx="12" fill="#ffffff"/>
+  <text class="label" x="28" y="36">CROSSINFER NATIVE RUNTIME · APPLE SILICON</text>
+  <text class="label" x="1372" y="36" text-anchor="end">ENGINE ARCHITECTURE · SDEP V3</text>
+
+  <!-- Entry points -->
+  <rect x="24" y="56" width="1352" height="64" rx="10" fill="#f4f6f8" stroke="#d9dfe5"/>
+  <text class="label" x="44" y="93">ENTRY POINTS</text>
+  <rect x="190" y="72" width="320" height="32" rx="16" fill="#ffffff" stroke="#c9d2db"/>
+  <text class="pill" x="350" y="93" text-anchor="middle">crossinfer chat · generate · convert</text>
+  <rect x="526" y="72" width="440" height="32" rx="16" fill="#ffffff" stroke="#c9d2db"/>
+  <text class="pill" x="746" y="93" text-anchor="middle">Python API · CrossInferInklingSession · SdepV3Coordinator</text>
+  <rect x="982" y="72" width="374" height="32" rx="16" fill="#ffffff" stroke="#b8c2cc" stroke-dasharray="5 4"/>
+  <text class="pill" x="1169" y="93" text-anchor="middle">Serving API and apps (planned)</text>
+
+  <!-- Vision -->
+  <rect x="24" y="150" width="340" height="370" rx="12" fill="#eef6fd" stroke="#9cc4ea"/>
+  <text class="heading" x="44" y="178">Vision</text>
+  <text class="sub" x="44" y="198">InklingVision · 23-block ViT</text>
+  <rect x="44" y="214" width="300" height="40" rx="8" fill="#ffffff" stroke="#9cc4ea"/>
+  <text class="title" x="194" y="239" text-anchor="middle">Video frames · images</text>
+  <rect x="44" y="276" width="144" height="110" rx="8" fill="#e6f4e1" stroke="#86bf74"/>
+  <text class="title" x="116" y="304" text-anchor="middle">Metal ViT</text>
+  <text class="body" x="116" y="328" text-anchor="middle">hand-written</text>
+  <text class="body" x="116" y="346" text-anchor="middle">MSL kernels</text>
+  <text class="body" x="116" y="364" text-anchor="middle">always available</text>
+  <rect x="200" y="276" width="144" height="110" rx="8" fill="#e2f2f0" stroke="#6fb5ad"/>
+  <text class="title" x="272" y="304" text-anchor="middle">Neural Engine</text>
+  <text class="body" x="272" y="328" text-anchor="middle">optional Core ML</text>
+  <text class="body" x="272" y="346" text-anchor="middle">sidecar, falls</text>
+  <text class="body" x="272" y="364" text-anchor="middle">back to Metal</text>
+  <rect x="44" y="410" width="300" height="40" rx="8" fill="#ffffff" stroke="#9cc4ea"/>
+  <text class="title" x="194" y="435" text-anchor="middle">Visual tokens</text>
+  <text class="note" x="194" y="482" text-anchor="middle">The route is chosen per frame.</text>
+  <path class="flow" d="M116 254 V272"/>
+  <path class="flow" d="M272 254 V272"/>
+  <path class="flow" d="M116 386 V406"/>
+  <path class="flow" d="M272 386 V406"/>
+
+  <!-- SDEP v3 -->
+  <rect x="388" y="150" width="560" height="370" rx="12" fill="#f4f0fb" stroke="#b9a6e3"/>
+  <text class="heading" x="408" y="178">SDEP v3</text>
+  <text class="sub" x="408" y="198">state-driven execution planning</text>
+  <rect x="408" y="214" width="255" height="118" rx="8" fill="#ffffff" stroke="#cbbcec"/>
+  <text class="title" x="422" y="240">Placement planner</text>
+  <text class="body" x="422" y="264">Runs a query on Metal, in a</text>
+  <text class="body" x="422" y="282">Metal batch, or on the CPU,</text>
+  <text class="body" x="422" y="300">from current engine state.</text>
+  <rect x="673" y="214" width="255" height="118" rx="8" fill="#ffffff" stroke="#cbbcec"/>
+  <text class="title" x="687" y="240">Live batching</text>
+  <text class="body" x="687" y="264">Concurrent answers share</text>
+  <text class="body" x="687" y="282">one Metal step</text>
+  <text class="body" x="687" y="300">(decode_batch).</text>
+  <rect x="408" y="344" width="255" height="118" rx="8" fill="#ffffff" stroke="#cbbcec"/>
+  <text class="title" x="422" y="370">Versioned stream context</text>
+  <text class="body" x="422" y="394">New frames append in order.</text>
+  <text class="body" x="422" y="412">Each query reads the stable</text>
+  <text class="body" x="422" y="430">version it started on.</text>
+  <rect x="673" y="344" width="255" height="118" rx="8" fill="#ffffff" stroke="#cbbcec"/>
+  <text class="title" x="687" y="370">Elastic migration</text>
+  <text class="body" x="687" y="394">Token-boundary handoff:</text>
+  <text class="body" x="687" y="412">Metal → CPU when a frame</text>
+  <text class="body" x="687" y="430">arrives; CPU → Metal to</text>
+  <text class="body" x="687" y="448">rejoin a batch.</text>
+  <text class="note" x="668" y="494" text-anchor="middle">A move shares the paged full KV in place; it is not copied.</text>
+
+  <!-- Language execution -->
+  <rect x="972" y="150" width="404" height="370" rx="12" fill="#fef3ea" stroke="#f2bb8a"/>
+  <text class="heading" x="992" y="178">Language execution</text>
+  <text class="sub" x="992" y="198">Inkling-2-Mini text model</text>
+  <rect x="992" y="214" width="364" height="118" rx="8" fill="#e6f4e1" stroke="#86bf74"/>
+  <text class="title" x="1008" y="240">Metal 3 engine</text>
+  <text class="body" x="1008" y="264">prefill · decode · decode_batch</text>
+  <text class="body" x="1008" y="282">Hand-written MSL: MoE, attention,</text>
+  <text class="body" x="1008" y="300">ShortConv; one command buffer per step</text>
+  <rect x="992" y="362" width="364" height="100" rx="8" fill="#fbe7e5" stroke="#e39a93"/>
+  <text class="title" x="1008" y="388">CPU engine</text>
+  <text class="body" x="1008" y="412">prefill · decode</text>
+  <text class="body" x="1008" y="430">Arm NEON + Accelerate</text>
+  <path class="flow" d="M1050 334 V358"/>
+  <path class="flow" d="M1068 360 V336"/>
+  <text class="body" x="1084" y="352">zero-copy handoff · KV + logits</text>
+  <text class="note" x="1174" y="494" text-anchor="middle">Answers stream back token by token.</text>
+
+  <!-- Flows between the panels -->
+  <path class="flow" d="M780 120 V146"/>
+  <text class="body" x="790" y="139">queries</text>
+  <path class="flow" d="M1290 150 V124"/>
+  <text class="body" x="1280" y="139" text-anchor="end">streamed tokens</text>
+  <path class="flow" d="M344 430 H384"/>
+  <path class="flow" d="M948 273 H988"/>
+  <text class="body" x="968" y="265" text-anchor="middle">plan</text>
+  <path class="flow" d="M948 412 H988"/>
+  <text class="body" x="968" y="404" text-anchor="middle">plan</text>
+
+  <!-- Native engine core -->
+  <path class="flow" d="M194 520 V540"/>
+  <path class="flow" d="M668 520 V540"/>
+  <path class="flow" d="M1174 520 V540"/>
+  <rect x="24" y="544" width="1352" height="120" rx="12" fill="#f2f4f7" stroke="#cdd5de"/>
+  <text class="heading" x="44" y="572">Native engine core</text>
+  <text class="sub" x="270" y="572">C++20 · C ABI · Python bindings</text>
+  <rect x="44" y="586" width="252" height="62" rx="8" fill="#ffffff" stroke="#cdd5de"/>
+  <text class="title" x="58" y="610">Sessions and sequences</text>
+  <text class="body" x="58" y="632">fork · prefill · decode · handoff</text>
+  <rect x="308" y="586" width="252" height="62" rx="8" fill="#ffffff" stroke="#cdd5de"/>
+  <text class="title" x="322" y="610">Paged KV pool</text>
+  <text class="body" x="322" y="632">32-token pages, shared</text>
+  <rect x="572" y="586" width="252" height="62" rx="8" fill="#ffffff" stroke="#cdd5de"/>
+  <text class="title" x="586" y="610">Versioned state</text>
+  <text class="body" x="586" y="632">KV and ShortConv snapshots</text>
+  <rect x="836" y="586" width="252" height="62" rx="8" fill="#ffffff" stroke="#cdd5de"/>
+  <text class="title" x="850" y="610">Budget governor</text>
+  <text class="body" x="850" y="632">memory admission</text>
+  <rect x="1100" y="586" width="256" height="62" rx="8" fill="#ffffff" stroke="#cdd5de"/>
+  <text class="title" x="1114" y="610">Sampling and chat</text>
+  <text class="body" x="1114" y="632">tokenizer · template · stops</text>
+
+  <!-- Unified memory -->
+  <path class="flow" d="M692 666 V684"/>
+  <path class="flow" d="M708 686 V668"/>
+  <rect x="24" y="688" width="1352" height="72" rx="12" fill="#e5e8ec" stroke="#c3cad3"/>
+  <text class="heading" x="44" y="718">Unified memory</text>
+  <text class="body" x="44" y="742">One copy of the weights and KV pages, read in place by the Metal and CPU engines.</text>
+  <rect x="894" y="704" width="110" height="40" rx="20" fill="#ffffff" stroke="#c3cad3"/>
+  <text class="pill" x="949" y="729" text-anchor="middle">GPU</text>
+  <rect x="1020" y="704" width="170" height="40" rx="20" fill="#ffffff" stroke="#c3cad3"/>
+  <text class="pill" x="1105" y="729" text-anchor="middle">CPU · P + E cores</text>
+  <rect x="1206" y="704" width="150" height="40" rx="20" fill="#ffffff" stroke="#c3cad3"/>
+  <text class="pill" x="1281" y="729" text-anchor="middle">Neural Engine</text>
+
+  <!-- Offline -->
+  <rect x="24" y="784" width="1352" height="62" rx="12" fill="#ffffff" stroke="#c3cad3" stroke-dasharray="6 5"/>
+  <text class="label" x="44" y="820">OFFLINE</text>
+  <rect x="140" y="796" width="220" height="38" rx="8" fill="#f4f6f8" stroke="#c9d2db"/>
+  <text class="pill" x="250" y="820" text-anchor="middle">Hugging Face checkpoint</text>
+  <path class="flow" d="M360 815 H388"/>
+  <rect x="392" y="796" width="480" height="38" rx="8" fill="#f4f6f8" stroke="#c9d2db"/>
+  <text class="pill" x="632" y="820" text-anchor="middle">Shared compiler → CIX (v1.0 draft) · CIM1 converter → .cimp</text>
+  <path class="flow" d="M872 815 H900"/>
+  <rect x="904" y="796" width="452" height="38" rx="8" fill="#f4f6f8" stroke="#c9d2db"/>
+  <text class="pill" x="1130" y="820" text-anchor="middle">Package mapped once at load · no runtime repacking</text>
+  <path class="flow" d="M1240 796 V764"/>
+  <text class="body" x="1250" y="777">mmap</text>
+
+  <text class="note" x="700" y="874" text-anchor="middle">Conceptual block diagram of the native runtime, not a measured timeline.</text>
+</svg>
