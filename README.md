@@ -24,7 +24,6 @@
 <p align="center">
   <a href="https://arxiv.org/abs/2610.35309"><img src="https://img.shields.io/badge/arXiv-2610.35309-b31b1b.svg" alt="arXiv"></a>
   <a href="https://arxiv.org/pdf/2610.35309"><img src="https://img.shields.io/badge/Paper-PDF-blue.svg" alt="Paper PDF"></a>
-  <a href="https://huggingface.co/thinkingmachines/Inkling-2-Mini"><img src="https://img.shields.io/badge/Model-Inkling--2--Mini-6D28D9" alt="Inkling-2-Mini model card"></a>
   <a href="#-news"><img src="https://img.shields.io/badge/Scheduler-SDEP_v3-007D77" alt="SDEP v3 news"></a>
   <a href="#-citation"><img src="https://img.shields.io/badge/Cite-BibTeX-green.svg" alt="BibTeX"></a>
 </p>
@@ -33,6 +32,10 @@
   <img src="https://img.shields.io/badge/Apple-M4%20Max-111111?logo=apple&logoColor=white" alt="Apple M4 Max">
   <img src="https://img.shields.io/badge/Rockchip-RK3588-0E7490" alt="Rockchip RK3588">
   <img src="https://img.shields.io/badge/Qualcomm-QCS6490-3253DC?logo=qualcomm&logoColor=white" alt="Qualcomm QCS6490">
+</p>
+
+<p align="center">
+  <a href="https://huggingface.co/thinkingmachines/Inkling-2-Mini"><img src="https://img.shields.io/badge/Inkling-2--Mini-6D28D9" alt="Inkling-2-Mini model card"></a>
   <img src="https://img.shields.io/badge/Qwen-2.5--VL%20%7C%203.5%20%7C%203.6%20%7C%203.8-7C3AED" alt="Qwen">
   <img src="https://img.shields.io/badge/LLaVA-OneVision-DB2777" alt="LLaVA-OneVision">
   <img src="https://img.shields.io/badge/FastVLM-0.5B%20%7C%201.5B-F97316" alt="FastVLM">
