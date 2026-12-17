@@ -59,6 +59,21 @@
 
 ## 🔥 News
 
+**December 17, 2026 · Inkling-2-Mini on Mac Studio**
+
+On a 64 GB M4 Max, CrossInfer took **about 25% less time per output token** than [Splash 1.8.2](https://github.com/incoai/splash/releases/tag/1.8.2) in two single-stream tests with ordinary decoding. At 512 and 1,024 prompt tokens, CrossInfer took **14.20 and 14.62 ms/token**, compared with **18.86 and 19.53 ms/token** for Splash. Each figure is the median of three runs of 32 steps.
+
+CrossInfer returned the first token sooner at all five prompt lengths tested from 480 to 672 tokens. Splash led at 1,024, 1,536 and 2,016 tokens.
+
+| Prompt tokens | CrossInfer time to first token | Splash 1.8.2 |
+| ---: | ---: | ---: |
+| 512 | **440.83 ms** | 446.54 ms |
+| 544 | **466.67 ms** | 480.05 ms |
+| 1,024 | 869.04 ms | **843.61 ms** |
+| 2,016 | 1,779.87 ms | **1,612.44 ms** |
+
+These are warmed runs with an optional CrossInfer development setting. First-token times are medians of 4–6 matched requests per length, with synthetic prompts and no prefix reuse. For ordinary decoding, each engine generated its own continuation from the same prompt. The engines used different numerical precision. Splash was faster in separate speculative decoding trials with different output lengths.
+
 **December 7, 2026 · Native runtime progress**
 
 | 📦 CIX packages | ⇄ SDEP v3 live batching | ⚡ Inkling-2-Mini cross-accelerator inference optimization |
