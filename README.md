@@ -1,4 +1,11 @@
 <p align="center">
+  <strong>⚡ CrossInfer vs. Splash 1.8.2 · Inkling-2-Mini on M4 Max</strong><br>
+  <strong>~25% less time per token</strong> in two single-stream tests without speculative decoding<br>
+  <strong>Faster first token in 30/30 paired runs</strong> with 480–672 prompt tokens<br>
+  <sub>Optional development mode · <a href="#-news">See full results, including longer prompts →</a></sub>
+</p>
+
+<p align="center">
   <img src="assets/hero.png" width="100%" alt="CrossInfer: 4.1x faster tail first token, every first token under one second, 4.6x faster first token, 2.48x higher throughput">
 </p>
 
