@@ -1,8 +1,8 @@
 <p align="center">
   <strong>⚡ CrossInfer vs. Splash 1.8.2 · Inkling-2-Mini on M4 Max</strong><br>
-  <strong>~25% less time per token</strong> in two single-stream tests without speculative decoding<br>
-  <strong>Faster first token in 30/30 paired runs</strong> with 480–672 prompt tokens<br>
-  <sub>Optional development mode · <a href="#-news">See full results, including longer prompts →</a></sub>
+  <strong>8.2% and 9.6% less time per output token</strong> in two ordinary decoding tests with matched BF16 settings<br>
+  <strong>Faster first token in 30/30 paired runs</strong> at 480–672 tokens with different precision settings<br>
+  <sub>Mac development builds · <a href="python/README.md">Results by prompt length, including where Splash led →</a></sub>
 </p>
 
 <p align="center">
@@ -55,6 +55,7 @@
 
 <p align="center">
   <a href="#-news"><b>Latest news</b></a> ·
+  <a href="python/README.md">Mac runtime</a> ·
   <a href="#-results-at-a-glance">Paper results</a> ·
   <a href="#-why-crossinfer">Why CrossInfer</a> ·
   <a href="#%EF%B8%8F-how-crossinfer-works">How It Works</a> ·
@@ -66,20 +67,20 @@
 
 ## 🔥 News
 
-**December 17, 2026 · Inkling-2-Mini on Mac Studio**
+**December 19, 2026 · [Mac runtime benchmarks](python/README.md) · M4 Max, 64 GB**
 
-On a 64 GB M4 Max, CrossInfer took **about 25% less time per output token** than [Splash 1.8.2](https://github.com/incoai/splash/releases/tag/1.8.2) in two single-stream tests with ordinary decoding. At 512 and 1,024 prompt tokens, CrossInfer took **14.20 and 14.62 ms/token**, compared with **18.86 and 19.53 ms/token** for Splash. Each figure is the median of three runs of 32 steps.
+| Test | CrossInfer | Comparison |
+| --- | ---: | --- |
+| Inkling-2-Mini · ordinary decoding after 512 tokens | **17.26 ms/token** | 18.81 ms/token with [Splash 1.8.2](https://github.com/incoai/splash/releases/tag/1.8.2) |
+| Inkling-2-Mini · ordinary decoding after 1,024 tokens | **17.67 ms/token** | 19.54 ms/token with Splash |
+| Gemma 4 E4B IT · first text after a document edit | **52.87 ms** | 420.82 ms with llama.cpp and 434.10 ms with Ollama at default cache settings |
+| Qwen3.5-9B · processing 1,024 tokens | **1,012.34 ms** with GPU + Neural Engine | 1,128.57 ms with CrossInfer on the GPU alone |
 
-CrossInfer returned the first token sooner at all five prompt lengths tested from 480 to 672 tokens. Splash led at 1,024, 1,536 and 2,016 tokens.
+**Inkling-2-Mini.** Both engines decoded with BF16 dense weights, output head and KV cache, with speculation off. The continuations differed. A separate first-token test used different weight and cache precision. CrossInfer cut median latency by **2.6–5.0%** at the five shorter lengths. Splash led in all 14 pairs at 1,024–2,016 tokens.
 
-| Prompt tokens | CrossInfer time to first token | Splash 1.8.2 |
-| ---: | ---: | ---: |
-| 512 | **440.83 ms** | 446.54 ms |
-| 544 | **466.67 ms** | 480.05 ms |
-| 1,024 | 869.04 ms | **843.61 ms** |
-| 2,016 | 1,779.87 ms | **1,612.44 ms** |
+**Gemma 4.** CrossInfer reused 992 of 1,014 tokens after the edit. With `--swa-full`, llama.cpp reused the same prefix and led at **46.80 ms**.
 
-These are warmed runs with an optional CrossInfer development setting. First-token times are medians of 4–6 matched requests per length, with synthetic prompts and no prefix reuse. For ordinary decoding, each engine generated its own continuation from the same prompt. The engines used different numerical precision. Splash was faster in separate speculative decoding trials with different output lengths.
+**Qwen3.5.** Enabling the Neural Engine reduced CrossInfer’s prompt processing time by **10.3%** at 1,024 tokens. [Full Mac results and test conditions →](python/README.md)
 
 **December 7, 2026 · Native runtime progress**
 
