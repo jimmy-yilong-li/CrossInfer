@@ -1,7 +1,6 @@
 <p align="center">
   <strong>CrossInfer for Apple Silicon · 0.2.2rc4</strong><br>
   Run a local chat or start an HTTP server on your Mac.<br>
-  <a href="#highlights"><strong>Inkling-2-Mini</strong> · Up to 13.7% less time per token than Splash 1.8.2</a><br>
   <a href="#-quick-start">Install and use the Mac runtime</a> · <a href="https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc4">Download the wheel</a>
 </p>
 
@@ -71,7 +70,7 @@
 ## 🔥 News
 
 - **[2026-12-19]** [AMD Ryzen AI Max+ 388](#amd-ryzen-ai-max-388) · With a 1,024-token prompt, Qwen3.5-4B produced its first token in **409 ms** on CrossInfer vs. **729 ms** on llama.cpp Vulkan.
-- **[2026-12-19]** [Mac runtime 0.2.2rc4](#-quick-start) for Apple Silicon is a **10.9% smaller download** than rc3. Chat locally, serve requests over HTTP and [watch accelerator workloads](python/README.md#monitor-work). See [Highlights](#highlights) for comparisons with Splash, llama.cpp and Ollama.
+- **[2026-12-19]** [Mac runtime 0.2.2rc4](#-quick-start) for Apple Silicon is a **10.9% smaller download** than rc3. Chat locally, serve requests over HTTP and [watch accelerator workloads](python/README.md#monitor-work). See [benchmark highlights](#highlights).
 - **[2026-12-07]** CrossInfer added CIX package support for Inkling-2-Mini and SDEP v3 live batching for concurrent answers.
 - **[2026-11-29]** The Apple Silicon development build ran the 26.4B Inkling-2-Mini model on a 64 GB M4 Max, generating about **50 tokens/s** for one answer after a 32,768-token prefix.
 - **[2026-11]** 🚀 **27B and counting.** On Qwen3.6-27B and Qwen3.8-27B, SDEP increased request throughput by **up to 17.5%** and reduced mean time to first token by **up to 22.8%** vs. **Full Metal**.
@@ -82,16 +81,47 @@
 
 ### Inkling-2-Mini vs. [Splash 1.8.2](https://github.com/incoai/splash/releases/tag/1.8.2)
 
-**Mac Studio · M4 Max · 40 GPU cores · 64 GB · CrossInfer 0.2.2rc4**
+**Mac Studio · M4 Max · 40 GPU cores · 64 GB**
 
-CrossInfer used **10.6% and 13.7% less time per token** in two single-stream decoding tests. Both engines used BF16 dense weights, output head and KV cache, with speculative decoding off. Each result is the median of three 32-step runs.
+**Time to first token · December 19 development build.** CrossInfer returned the first token sooner in **40 of 40 paired runs** at the seven tested lengths from 480 through 1,536 tokens. At 2,016 tokens the medians were **0.4 ms apart**, with Splash faster in three of four runs.
+
+| Prompt tokens | CrossInfer Native | Splash 1.8.2 | CrossInfer faster |
+| ---: | ---: | ---: | ---: |
+| 480 | **423.76 ms** | 446.04 ms | 6/6 |
+| 512 | **445.17 ms** | 469.09 ms | 6/6 |
+| 544 | **471.59 ms** | 504.52 ms | 6/6 |
+| 640 | **553.92 ms** | 579.38 ms | 6/6 |
+| 672 | **580.94 ms** | 621.52 ms | 6/6 |
+| 1,024 | **887.38 ms** | 908.42 ms | 4/4 |
+| 1,536 | **1,342.78 ms** | 1,354.51 ms | 6/6 |
+| 2,016 | 1,778.63 ms | **1,778.22 ms** | 1/4 |
+
+We ran each of 22 prompts twice, reversing the launch order. Both engines were warm and had no cached prompt. The first token matched in **44/44** pairs. Times are medians. CrossInfer used Q8 dense weights and BF16 KV cache. Splash used BF16 dense weights and INT8 KV cache.
+
+**Single-stream decoding · released Mac runtime 0.2.2rc4.** CrossInfer used **10.6% and 13.7% less time per token** in two single-stream decoding tests. Both engines used BF16 dense weights, output head and KV cache, with speculative decoding off. Each result is the median of three 32-step runs.
 
 | Prompt | CrossInfer | Splash | Time saved per token |
 | ---: | ---: | ---: | ---: |
 | 512 tokens | **16.89 ms** | 18.88 ms | **1.99 ms** |
 | 1,024 tokens | **16.97 ms** | 19.66 ms | **2.69 ms** |
 
-For **time to first token**, CrossInfer was faster in **30/30** pairs at 480–672 tokens and **4/4** at 1,024. Splash was faster in **9/10** at 1,536 and 2,016. These first-token tests used different weight and cache precision. [Earlier rc3 results and test settings](python/README.md#inkling-2-mini).
+In the earlier **rc4** first-token test, CrossInfer led in 34/34 pairs through 1,024 tokens. Splash led in 9/10 at 1,536 and 2,016 tokens. [Earlier rc3 results and test settings](python/README.md#inkling-2-mini).
+
+### Inkling-2-Mini document edits
+
+In a separate HTTP test, CrossInfer reused **1,984 of 1,998 tokens** after an edit. Across four paired runs of two December 19 development builds, median latency for a one-token reply fell from **86.94 to 69.57 ms**. Repeating the same request took **2.27 ms**, down from 10.88 ms.
+
+### Qwen3.5-9B vs. llama.cpp and MLX
+
+On the same Mac Studio, **CrossInfer had the lowest median time to first text and to completion**. MLX had the highest generation rate.
+
+| Local HTTP server | First text | Generation | Total time |
+| --- | ---: | ---: | ---: |
+| CrossInfer · December 19 development build | **1,232.82 ms** | 79.05 tok/s | **2,031.17 ms** |
+| llama.cpp b13331 | 1,341.75 ms | 71.70 tok/s | 2,220.28 ms |
+| MLX LM 0.31.1 | 1,441.12 ms | **87.70 tok/s** | 2,165.93 ms |
+
+Medians cover six uncached 1,027-token counting prompts per server. All three returned identical text using different 4-bit formats. Generation rates reflect the text received by the client.
 
 ### Gemma and Qwen vs. llama.cpp and Ollama
 
