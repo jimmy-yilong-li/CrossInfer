@@ -68,8 +68,9 @@
 
 ## 🔥 News
 
+- **[2026-12-19]** 🚀 [CrossInfer 0.2.2rc5 for Apple Silicon](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc5) ships in a **2.80 MB wheel**. On M4 Max, a one-token reply after editing a 2,000-token Inkling-2-Mini prompt took **24.9% less time** than in rc4 (**92.37 → 69.39 ms**). [Install](#-quick-start) · [Highlights](#highlights)
 - **[2026-12-19]** [AMD Ryzen AI Max+ 388](#amd-ryzen-ai-max-388) · With a 1,024-token prompt, Qwen3.5-4B produced its first token in **409 ms** on CrossInfer vs. **729 ms** on llama.cpp Vulkan.
-- **[2026-12-19]** [Mac runtime 0.2.2rc4](#-quick-start) for Apple Silicon is a **10.9% smaller download** than rc3. Chat locally, serve requests over HTTP and [watch accelerator workloads](python/README.md#monitor-work). See [benchmark highlights](#highlights).
+- **[2026-12-19]** [Mac runtime 0.2.2rc4](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc4) reduced the download size by **10.9%** compared with rc3.
 - **[2026-12-07]** CrossInfer added CIX package support for Inkling-2-Mini and SDEP v3 live batching for concurrent answers.
 - **[2026-11-29]** The Apple Silicon development build ran the 26.4B Inkling-2-Mini model on a 64 GB M4 Max, generating about **50 tokens/s** for one answer after a 32,768-token prefix.
 - **[2026-11]** 🚀 **27B and counting.** On Qwen3.6-27B and Qwen3.8-27B, SDEP increased request throughput by **up to 17.5%** and reduced mean time to first token by **up to 22.8%** vs. **Full Metal**.
@@ -81,6 +82,17 @@
 ### Inkling-2-Mini vs. [Splash 1.8.2](https://github.com/incoai/splash/releases/tag/1.8.2)
 
 **Mac Studio · M4 Max · 40 GPU cores · 64 GB**
+
+**Single-stream decoding · Mac runtime 0.2.2rc5**
+
+CrossInfer used **11.1% less time per token** after a 512-token prompt and **12.1% less** after a 1,024-token prompt. It led in **all six paired runs**.
+
+| Prompt tokens | CrossInfer rc5 | Splash 1.8.2 | Time saved per token |
+| ---: | ---: | ---: | ---: |
+| 512 | **16.63 ms** | 18.71 ms | **2.08 ms** |
+| 1,024 | **17.02 ms** | 19.37 ms | **2.35 ms** |
+
+Both engines used ordinary decoding with speculation off. Each result is the median of three 32-step runs. [Model settings and measurements](python/README.md#single-stream-decoding).
 
 **Time to first token · December 19 development build.** CrossInfer returned the first token sooner in **40 of 40 paired runs** at the seven tested lengths from 480 through 1,536 tokens. At 2,016 tokens the medians were **0.4 ms apart**, with Splash faster in three of four runs.
 
@@ -97,18 +109,11 @@
 
 We ran each of 22 prompts twice, reversing the launch order. Both engines were warm and had no cached prompt. The first token matched in **44/44** pairs. Times are medians. CrossInfer used Q8 dense weights and BF16 KV cache. Splash used BF16 dense weights and INT8 KV cache.
 
-**Single-stream decoding · released Mac runtime 0.2.2rc4.** CrossInfer used **10.6% and 13.7% less time per token** in two single-stream decoding tests. Both engines used BF16 dense weights, output head and KV cache, with speculative decoding off. Each result is the median of three 32-step runs.
-
-| Prompt | CrossInfer | Splash | Time saved per token |
-| ---: | ---: | ---: | ---: |
-| 512 tokens | **16.89 ms** | 18.88 ms | **1.99 ms** |
-| 1,024 tokens | **16.97 ms** | 19.66 ms | **2.69 ms** |
-
 In the earlier **rc4** first-token test, CrossInfer led in 34/34 pairs through 1,024 tokens. Splash led in 9/10 at 1,536 and 2,016 tokens. [Earlier rc3 results and test settings](python/README.md#inkling-2-mini).
 
 ### Inkling-2-Mini document edits
 
-In a separate HTTP test, CrossInfer reused **1,984 of 1,998 tokens** after an edit. Across four paired runs of two December 19 development builds, median latency for a one-token reply fell from **86.94 to 69.57 ms**. Repeating the same request took **2.27 ms**, down from 10.88 ms.
+With `--sdep-cache`, CrossInfer reused **1,984 of 1,998 tokens** when the question changed. The rc5 server returned a one-token answer in **69.39 ms**. Repeating the revised request took **1.94 ms**. [See the HTTP comparison with rc4](python/README.md#revising-an-inkling-document-over-http).
 
 ### Qwen3.5-9B vs. llama.cpp and MLX
 
@@ -151,7 +156,7 @@ Medians of four warm runs per engine on the same prompts, with 129 output tokens
 
 CrossInfer coordinates language and vision workloads across the processors available on a device. See [platforms and models](#%EF%B8%8F-platforms-and-models) for the configurations tested on Apple Silicon, AMD, Rockchip and Qualcomm hardware.
 
-**Mac runtime 0.2.2rc4** · The diagram shows the Apple Silicon release. Each session uses a local model package. Applications can send a single prompt, continue a conversation or stream an answer over HTTP.
+**Mac runtime 0.2.2rc5** · The diagram shows the Apple Silicon release. Each session uses a local model package. Applications can send a single prompt, continue a conversation or stream an answer over HTTP.
 
 ```mermaid
 flowchart TB
@@ -291,14 +296,14 @@ The table covers the paper experiments. See the [Mac preview](#-progress) for su
 
 ## 🚀 Quick Start
 
-**Mac runtime 0.2.2rc4** · [Download the wheel](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc4) · [Installation guide](python/README.md#install)
+**Mac runtime 0.2.2rc5** · [Download the wheel](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc5) · [Installation guide](python/README.md#install)
 
 Use an Apple Silicon Mac with macOS 14 or later and arm64 CPython 3.12. Model weights are separate. Replace the example path with your local package.
 
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install --only-binary=:all: "https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc4/crossinfer_runtime-0.2.2rc4-cp312-cp312-macosx_14_0_arm64.whl#sha256=a9882f1797c5a33d98f4e2ac00102bef3010f746c535bacfd314f91a477abc0e"
+python -m pip install --only-binary=:all: "https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc5/crossinfer_runtime-0.2.2rc5-cp312-cp312-macosx_14_0_arm64.whl#sha256=8354960466c8dfa0903d0ce1a059ecb53743717abf9bde8d4bdec6b7c3caa605"
 export MODEL="$HOME/Models/model.cix"
 crossinfer chat --pkg "$MODEL" --temperature 0
 ```
@@ -308,7 +313,7 @@ crossinfer chat --pkg "$MODEL" --temperature 0
 ## 📦 What's Inside
 
 - [Mac installation and user guide](python/README.md) with chat, HTTP streaming, workload monitoring and benchmark tables.
-- [Mac runtime release](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc4) for arm64 CPython 3.12. Bring your own compatible model package.
+- [Mac runtime release](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc5) for arm64 CPython 3.12. Bring your own compatible model package.
 - [Paper](https://arxiv.org/abs/2610.35309) and [multimodal results](#-results-at-a-glance) on Apple, Rockchip and Qualcomm devices.
 
 ## 📚 Citation

@@ -1,8 +1,10 @@
 # CrossInfer for Apple Silicon
 
-[Project home](../README.md) · [Install](#install) · [Serve](#serve-a-local-application) · [Workload](#monitor-work) · [Benchmarks](#mac-studio-benchmarks) · [Mac runtime 0.2.2rc3](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc3)
+[Project home](../README.md) · [Install](#install) · [Serve](#serve-a-local-application) · [Workload](#monitor-work) · [Benchmarks](#mac-studio-benchmarks) · [Mac runtime 0.2.2rc5](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc5)
 
-Run a chat in Terminal or serve a local application over HTTP. This preview requires **macOS 14 or later** and **arm64 CPython 3.12**. Model weights are separate. You need a compatible CrossInfer model package, such as a Gemma 4 IT, Gemma 3 IT, Qwen3.5 or Inkling-2-Mini package.
+CrossInfer brings lightweight inference to Apple Silicon. Run Inkling-2-Mini on the CPU or GPU, and Gemma and Qwen on the GPU. [Monitor accelerator workloads](#monitor-work) from the terminal or over HTTP.
+
+The **2.80 MB** Mac wheel requires **macOS 14 or later** and **arm64 CPython 3.12**. Model weights are separate. You need a compatible CrossInfer model package, such as a Gemma 4 IT, Gemma 3 IT, Qwen3.5 or Inkling-2-Mini package.
 
 [Inkling-2-Mini vs. Splash](#inkling-2-mini) · [Gemma vs. llama.cpp and Ollama](#gemma-4-e4b-it) · [Qwen vs. Ollama](#qwen35-9b) · [Runtime architecture](../README.md#-runtime-architecture)
 
@@ -13,7 +15,7 @@ Open Terminal in a writable folder. The last two commands check the installation
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install --only-binary=:all: "https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc3/crossinfer_runtime-0.2.2rc3-cp312-cp312-macosx_14_0_arm64.whl#sha256=739c07f72b90e8cb72d1523872a6520991b6c75f2f5301d81777ead13caa52f7"
+python -m pip install --only-binary=:all: "https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc5/crossinfer_runtime-0.2.2rc5-cp312-cp312-macosx_14_0_arm64.whl#sha256=8354960466c8dfa0903d0ce1a059ecb53743717abf9bde8d4bdec6b7c3caa605"
 python -m pip check
 crossinfer --help
 ```
@@ -75,13 +77,36 @@ Keep `crossinfer workload --port 8080 --watch` open in another terminal while cl
 ## Mac Studio benchmarks
 
 **Apple M4 Max · 40 GPU cores · 64 GB · December 19, 2026**
-The Inkling comparison uses the public 0.2.2rc3 wheel. The Gemma and Qwen server tests used 0.2.2rc2. [Earlier development results](#development-history) follow the release tables.
+The latest tests use the **0.2.2rc5 wheel** for Inkling decoding and HTTP document edits. Earlier results identify the release or development build tested.
 
 ## Inkling-2-Mini
 
 ### Single-stream decoding
 
-With speculation disabled, CrossInfer took **12.1% less time per token** after a 512-token prompt and **14.7% less** after a 1,024-token prompt. Both engines used BF16 dense weights, output head and KV cache.
+**CrossInfer rc5 led Splash 1.8.2 in six of six paired runs.** We alternated launch order and used the same two prompts on both engines. Both used BF16 dense weights, output head and KV cache with speculative decoding off. Each time is the median of three warm runs over the first 32 generation steps after prompt processing.
+
+| Prompt tokens | CrossInfer 0.2.2rc5 Reference | Splash 1.8.2 original | Less time per token |
+| ---: | ---: | ---: | ---: |
+| 512 | **16.63 ms** | 18.71 ms | **11.1%** |
+| 1,024 | **17.02 ms** | 19.37 ms | **12.1%** |
+
+### Revising an Inkling document over HTTP
+
+After a 2,000-token request, we changed the question. CrossInfer reused **1,984 of 1,998 tokens** with `--sdep-cache` enabled. The first edit took **24.9% less time** than in rc4. Repeating the same request took **1.94 ms**.
+
+| Request | Tokens reused | CrossInfer rc4 | CrossInfer rc5 |
+| --- | ---: | ---: | ---: |
+| Original document | 0 | 1,945.02 ms | **1,898.24 ms** |
+| Revised question | 1,984 | 92.37 ms | **69.39 ms** |
+| Identical repeat | 1,998 | 12.80 ms | **1.94 ms** |
+
+These are local HTTP round trips for one-token answers on Inkling-2-Mini Native. We compared one rc5 run with the median of two earlier rc4 runs on the same Mac. The requests and replies matched across versions.
+
+### Earlier single-stream results
+
+In the same two tests, rc4 used **16.89 and 16.97 ms per token** versus 18.88 and 19.66 ms for Splash 1.8.2. The following table covers rc3.
+
+With speculation disabled, rc3 took **12.1% less time per token** after a 512-token prompt and **14.7% less** after a 1,024-token prompt. Both engines used BF16 dense weights, output head and KV cache.
 
 | Prompt tokens | CrossInfer 0.2.2rc3 Reference | Splash 1.8.2 original | Time saved per token |
 | ---: | ---: | ---: | ---: |
@@ -109,7 +134,7 @@ CrossInfer led by **3.6–5.9%** across the five lengths from 480 to 672 tokens.
 
 The table reports median time from a fresh request on a warm engine through the first output token. It excludes model loading and HTTP transport. No prefix was reused. Cancellation and speculative decoding were off.
 
-### Revising an Inkling document over HTTP
+### Document edits with 0.2.2rc2 and 0.2.2rc3
 
 With `--sdep-cache` enabled, CrossInfer reused **1,984 tokens** on the first revision of a 2,000-token document. Time to first token fell from **498.54 ms** in 0.2.2rc2 to **89.55 ms** in 0.2.2rc3. The initial request took 54.64 ms longer. These figures summarize two runs per configuration.
 
@@ -143,7 +168,7 @@ The times are medians over six warm streaming requests. Both servers answered th
 
 ## Development history
 
-These December 16–19 results use earlier **development builds** on the same Mac. The Neural Engine figures describe an experimental build. The tables above cover the released Mac preview and its immediate predecessor.
+These December 16–19 results use earlier **development builds** on the same Mac. The Neural Engine figures describe an experimental build. The tables above identify the Mac wheel used for each test.
 
 ### December 19 update
 
