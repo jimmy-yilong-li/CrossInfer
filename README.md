@@ -1,7 +1,7 @@
 <p align="center">
   <strong>CrossInfer for Apple Silicon · 0.2.2rc3</strong><br>
   Run a local chat or start an HTTP server on your Mac.<br>
-  <a href="#highlights"><strong>Inkling-2-Mini vs. Splash 1.8.2</strong> · 12.1% and 14.7% less time per token in two BF16 decoding tests</a><br>
+  <a href="#highlights"><strong>Inkling-2-Mini</strong> · Up to 14.7% less time per token than Splash 1.8.2</a><br>
   <a href="python/README.md">Install and use the Mac runtime</a> · <a href="https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc3">Download the wheel</a>
 </p>
 
@@ -37,6 +37,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Apple-M4%20Max-111111?logo=apple&logoColor=white" alt="Apple M4 Max">
+  <a href="#amd-radeon-8060s"><img src="https://img.shields.io/badge/AMD-Radeon%208060S-B31B1B" alt="AMD Radeon 8060S"></a>
   <img src="https://img.shields.io/badge/Rockchip-RK3588-0E7490" alt="Rockchip RK3588">
   <img src="https://img.shields.io/badge/Qualcomm-QCS6490-3253DC?logo=qualcomm&logoColor=white" alt="Qualcomm QCS6490">
 </p>
@@ -69,10 +70,11 @@
 
 ## 🔥 News
 
+- **[2026-12-19]** [AMD Radeon 8060S](#amd-radeon-8060s) · With a 1,024-token prompt, Qwen3.5-4B produced its first token in **409 ms** on CrossInfer vs. **729 ms** on llama.cpp Vulkan.
 - **[2026-12-19]** [Mac runtime 0.2.2rc3](python/README.md) is available for Apple Silicon. Chat locally, serve requests over HTTP and [watch accelerator workloads](python/README.md#monitor-work). See [Highlights](#highlights) for the new comparisons with Splash, llama.cpp and Ollama.
 - **[2026-12-07]** CrossInfer added CIX package support for Inkling-2-Mini and SDEP v3 live batching for concurrent answers.
 - **[2026-11-29]** The Apple Silicon development build ran the 26.4B Inkling-2-Mini model on a 64 GB M4 Max, generating about **50 tokens/s** for one answer after a 32,768-token prefix.
-- **[2026-11]** 🚀 **27B and counting.** On Qwen3.6-27B and Qwen3.8-27B, SDEP delivered **up to 17.5% higher request throughput** and **up to 22.8% lower mean time to first token** than **GPU-only execution with context reuse**. The [paper](https://arxiv.org/abs/2610.35309) used eight video frames and eight queued queries.
+- **[2026-11]** 🚀 **27B and counting.** On Qwen3.6-27B and Qwen3.8-27B, SDEP increased request throughput by **up to 17.5%** and reduced mean time to first token by **up to 22.8%** vs. **Full Metal**.
 - **[2026-10]** ⚡ **Sub-second first tokens on live video.** On Apple M4 Max, SDEP cut p95 time to first token from **3.56 s to 0.86 s** versus GPU-only execution with context reuse on the same Qwen2.5-VL-3B stream.
 - **[2026-10]** 📄 The paper is out on [arXiv](https://arxiv.org/abs/2610.35309).
 
@@ -103,6 +105,18 @@ In a separate Mac Studio HTTP test with **CrossInfer 0.2.2rc2**, Gemma 4 E4B IT 
 | Ollama 0.40.24 | 434.44 ms | 1,101.84 ms | 434.04 ms | 43.73 tok/s |
 
 **Qwen3.5-9B** generated **82.08 tok/s** on CrossInfer and **74.03 tok/s** on Ollama after a 1,027-token prompt. CrossInfer used MXFP4 and Ollama used Q4_K_M. [Mac benchmarks and version history](python/README.md#mac-studio-benchmarks) include the earlier Gemma and Qwen comparisons, short additions to a cached prompt and the Neural Engine experiments.
+
+### AMD Radeon 8060S
+
+**Qwen3.5-4B vs. llama.cpp Vulkan** · With a 1,024-token prompt, CrossInfer cut time to first token by **43.9%** and time per subsequent token by **6.6%**.
+
+| Prompt | CrossInfer first token | llama.cpp first token | CrossInfer decode | llama.cpp decode |
+| ---: | ---: | ---: | ---: | ---: |
+| 128 | 58.2 ms | 88.3 ms | 14.75 ms/token | 15.70 ms/token |
+| 1,024 | 409.1 ms | 729.2 ms | 14.60 ms/token | 15.63 ms/token |
+| 2,304 | 941.6 ms | 1,652.6 ms | 15.24 ms/token | 15.86 ms/token |
+
+Medians of four warm runs per engine on the same prompts, with 129 output tokens and top-k 32 sampling at temperature 0.6. CrossInfer used the AMD development build with HIP and compact weights. llama.cpp used Vulkan and Q4_K_M. The outputs differed.
 
 ## 🧩 Runtime Architecture
 
@@ -135,6 +149,8 @@ flowchart TB
 | Shared prompt reuse | Inkling-2-Mini with `--sdep-cache` for trusted clients |
 | Workload reporting | `crossinfer workload --watch` or `GET /v1/workload` |
 
+**AMD development build** · CrossInfer runs Qwen3.5, Gemma 3 and Inkling-2-Mini on the Radeon 8060S. It supports local chat and streaming HTTP responses. The current public download is for Apple Silicon.
+
 ## 🏆 Results at a Glance
 
 Highlights from the paper’s streaming and multi-engine experiments.
@@ -148,7 +164,8 @@ Highlights from the paper’s streaming and multi-engine experiments.
 - 📈 **2.48× the request throughput** and **70.8% lower mean time to first token** on M4 Max compared with the same engines running sequentially without context reuse.
 - 🎯 **72.7% less time to complete a query** on RK3588 with a short queue. Waiting for CPU context reuse beat sending the query to the idle GPU.
 - 🔀 **Up to 52% higher throughput** than GPU-only execution across 2–16 streams on RK3588. With four FastVLM-0.5B requests the gain over the best single engine was **37.2%**.
-- 🧠 On Qwen3.5 0.8B–9B with 32-token answers, throughput rose **up to 72.4%** over the same pipeline with overlap disabled. At 27B, SDEP gained **up to 17.5%** over GPU-only execution with context reuse.
+- 🧠 On Qwen3.5 0.8B–9B with 32-token answers, throughput rose **up to 72.4%** over the same pipeline with overlap disabled.
+- On Qwen3.6-27B with 128-token answers, SDEP raised throughput from **0.15268 to 0.17946 requests/s** and cut mean time to first token from **24.03 s to 18.55 s**. The [paper](https://arxiv.org/abs/2610.35309) compared SDEP with **Full Metal**, which ran both vision and language on the M4 Max GPU. Both modes reused context across eight video frames and eight queued queries.
 - 🥊 CrossInfer delivered **29.6% more throughput than GPU-only MLX** on 64-frame video and **up to 23% more than GPU-only MLX** on FastVLM-1.5B. On a single Qwen2.5-VL-3B request it used **23.6% less energy than llama.cpp**.
 - ✅ **Exact outputs:** every answer matches its serial reference, token for token
 
@@ -231,7 +248,7 @@ The paper follows video frames from visual encoding through streaming generation
 
 ## 🖥️ Platforms and Models
 
-The table covers the paper experiments. The [Mac preview](#-progress) has its own model list.
+The table covers the paper experiments. See the [Mac preview](#-progress) for supported models and the [Radeon 8060S results](#amd-radeon-8060s) for AMD development benchmarks.
 
 | Device (SoC) | Vision | Language engines | State continuation |
 |---|---|---|---|
