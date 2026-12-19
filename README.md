@@ -71,10 +71,14 @@
 
 | Test | CrossInfer | Comparison |
 | --- | ---: | --- |
+| Gemma 4 E4B IT Mixed · add 22 tokens to a 992-token prefix | **43.02 ms** | 52.50 ms with the previous CrossInfer build |
+| Qwen3.5-9B · generation after a 1,024-token prompt | **12.27 ms/token** | 12.67 ms/token with the previous CrossInfer build |
 | Inkling-2-Mini · ordinary decoding after 512 tokens | **17.26 ms/token** | 18.81 ms/token with [Splash 1.8.2](https://github.com/incoai/splash/releases/tag/1.8.2) |
 | Inkling-2-Mini · ordinary decoding after 1,024 tokens | **17.67 ms/token** | 19.54 ms/token with Splash |
 | Gemma 4 E4B IT · first text after a document edit | **52.87 ms** | 420.82 ms with llama.cpp and 434.10 ms with Ollama at default cache settings |
 | Qwen3.5-9B · processing 1,024 tokens | **1,012.34 ms** with GPU + Neural Engine | 1,128.57 ms with CrossInfer on the GPU alone |
+
+**December 19 update.** Gemma 4 E4B IT Mixed took **18.1% less time** to process a 22-token addition. Qwen3.5-9B generated tokens faster in **20 of 20** paired measurements. Both comparisons use development builds on the same Mac. [Test conditions and other input lengths](python/README.md#december-19-update)
 
 **Inkling-2-Mini.** Both engines decoded with BF16 dense weights, output head and KV cache, with speculation off. The continuations differed. A separate first-token test used different weight and cache precision. CrossInfer cut median latency by **2.6–5.0%** at the five shorter lengths. Splash led in all 14 pairs at 1,024–2,016 tokens.
 

@@ -2,7 +2,7 @@
 
 [Project home](../README.md) · [Inkling-2-Mini](#inkling-2-mini) · [Gemma 4 E4B IT](#gemma-4-e4b-it) · [Qwen3.5-9B](#qwen35-9b)
 
-**Mac Studio · M4 Max · 40 GPU cores · 64 GB · December 16–18, 2026**
+**Mac Studio · M4 Max · 40 GPU cores · 64 GB · December 16–19, 2026**
 
 These results come from development builds. The [public quick start](../README.md#-quick-start) covers the paper’s reference implementation. This update contains benchmark results only.
 
@@ -12,6 +12,35 @@ These results come from development builds. The [public quick start](../README.m
 | Start an Inkling-2-Mini answer | **30 of 30** comparisons favored CrossInfer at 480–672 tokens. All **14** at 1,024–2,016 tokens favored Splash. |
 | Revise a Gemma 4 E4B IT question | **52.87 ms** to first text after reusing 992 tokens |
 | Process a Qwen3.5-9B prompt | **7.5–10.4% less time** with the Neural Engine enabled compared with CrossInfer on the GPU alone |
+
+## December 19 update
+
+We compared two CrossInfer development builds on the same GPU. Each timing pair used the same model file and synthetic input tokens. The measurements below exclude model loading and HTTP transport.
+
+### Adding text to a cached prompt
+
+We started each request with 992 tokens already processed. For Gemma 4 E4B IT Mixed, processing the next 22 tokens took **9.48 ms less**. Adding 31 tokens saved **30.46 ms**. Each cell is the median of four paired runs with alternating order.
+
+| Model | Tokens added | Previous build | New build |
+| --- | ---: | ---: | ---: |
+| Gemma 4 E4B IT Mixed | 22 | 52.50 ms | **43.02 ms** |
+| Gemma 4 E4B IT Mixed | 29 | 67.19 ms | **42.17 ms** |
+| Gemma 4 E4B IT Mixed | 31 | 73.36 ms | **42.90 ms** |
+| Gemma 4 E2B IT Mixed | 22 | 17.06 ms | **16.16 ms** |
+| Gemma 4 E2B IT Mixed | 29 | 20.82 ms | **16.08 ms** |
+| Gemma 4 E4B IT BF16 | 22 | 46.54 ms | 46.30 ms |
+| Gemma 4 E4B IT BF16 | 29 | 59.09 ms | **48.64 ms** |
+
+These timings cover only the added input. The end-to-end document edit below also includes serving and delivery of the first text. In a separate check on real text, the two builds chose the same most likely next token at all 320 tested positions across these three packages. That sample cannot establish general answer quality.
+
+### Single-stream generation with Qwen3.5-9B
+
+| Initial prompt | Previous build | New build | Pairs favoring the new build |
+| ---: | ---: | ---: | ---: |
+| 1,024 tokens | 12.67 ms/token | **12.27 ms/token** | 20/20 |
+| 4,096 tokens | 13.20 ms/token | **12.63 ms/token** | 8/8 |
+
+We timed 24 generated tokens per block after warm-up, alternated the run order and report the median time per token. Both builds used the same MXFP4 package on the GPU and generated the same token sequence. Prompt processing is measured separately below. We did not observe a consistent improvement in single-stream generation for Gemma 4.
 
 ## Inkling-2-Mini
 
