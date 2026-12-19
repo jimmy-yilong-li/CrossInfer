@@ -1,8 +1,10 @@
 # CrossInfer for Apple Silicon
 
-[Project home](../README.md) · [Mac runtime 0.2.2rc3](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc3)
+[Project home](../README.md) · [Install](#install) · [Serve](#serve-a-local-application) · [Workload](#monitor-work) · [Benchmarks](#mac-studio-benchmarks) · [Mac runtime 0.2.2rc3](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc3)
 
 Run a chat in Terminal or serve a local application over HTTP. This preview requires **macOS 14 or later** and **arm64 CPython 3.12**. Model weights are separate. You need a compatible CrossInfer model package, such as a Gemma 4 IT, Gemma 3 IT, Qwen3.5 or Inkling-2-Mini package.
+
+[Inkling-2-Mini vs. Splash](#inkling-2-mini) · [Gemma vs. llama.cpp and Ollama](#gemma-4-e4b-it) · [Qwen vs. Ollama](#qwen35-9b) · [Runtime architecture](../README.md#-runtime-architecture)
 
 ## Install
 
@@ -61,3 +63,185 @@ crossinfer workload --port 8080 --watch
 For a single JSON sample, use `crossinfer workload --port 8080 --json` or `curl -sS http://127.0.0.1:8080/v1/workload`.
 
 For concurrent Inkling-2-Mini requests, restart the server with `--sdep` to see accelerator assignments. To reuse shared text, use `--sdep-cache` instead. Enable shared caching only when all clients may share their input text.
+
+For example, if `MODEL` points to an Inkling-2-Mini package, this starts a server for concurrent greedy requests. Stop the earlier server before reusing its port.
+
+```sh
+crossinfer serve --pkg "$MODEL" --host 127.0.0.1 --port 8080 --model-id local --sdep
+```
+
+Keep `crossinfer workload --port 8080 --watch` open in another terminal while clients send requests. Use `--json` to inspect the reported work and timings for each accelerator.
+
+## Mac Studio benchmarks
+
+**Apple M4 Max · 40 GPU cores · 64 GB · December 19, 2026**
+The Inkling comparison uses the public 0.2.2rc3 wheel. The Gemma and Qwen server tests used 0.2.2rc2. [Earlier development results](#development-history) follow the release tables.
+
+## Inkling-2-Mini
+
+### Single-stream decoding
+
+With speculation disabled, CrossInfer took **12.1% less time per token** after a 512-token prompt and **14.7% less** after a 1,024-token prompt. Both engines used BF16 dense weights, output head and KV cache.
+
+| Prompt tokens | CrossInfer 0.2.2rc3 Reference | Splash 1.8.2 original | Time saved per token |
+| ---: | ---: | ---: | ---: |
+| 512 | **16.06 ms** | 18.27 ms | 2.21 ms |
+| 1,024 | **16.34 ms** | 19.16 ms | 2.82 ms |
+
+We used the same two prompts on both engines and alternated launch order. Each cell shows the median of three warm runs, each timed over 32 generation steps after prompt processing. These numbers cover ordinary decoding only. They do not establish equal answer quality or compare engines with different draft models.
+
+### Time to first token
+
+CrossInfer led by **3.6–5.9%** across the five lengths from 480 to 672 tokens. At 1,024 tokens the gap narrowed to **5.47 ms**. Splash led by **32.48 ms** at 1,536 and **59.74 ms** at 2,016.
+
+| Prompt tokens | CrossInfer 0.2.2rc3 Native | Splash 1.8.2 original | CrossInfer wins |
+| ---: | ---: | ---: | ---: |
+| 480 | **401.85 ms** | 427.06 ms | 6/6 |
+| 512 | **429.14 ms** | 446.11 ms | 6/6 |
+| 544 | **452.68 ms** | 478.07 ms | 6/6 |
+| 640 | **526.29 ms** | 545.87 ms | 6/6 |
+| 672 | **551.36 ms** | 584.94 ms | 6/6 |
+| 1,024 | **839.76 ms** | 845.23 ms | 4/4 |
+| 1,536 | 1,269.62 ms | **1,237.14 ms** | 0/6 |
+| 2,016 | 1,671.69 ms | **1,611.95 ms** | 0/4 |
+
+**These first-token tests used different precision.** CrossInfer used Q8 dense weights and a BF16 KV cache. Splash used BF16 dense weights and an INT8 KV cache. We ran the same 22 synthetic inputs twice on each engine and reversed the launch order on the second pass. Two of the original 24 inputs contained token IDs outside the shared vocabulary. The first token matched in all 44 pairs.
+
+The table reports median time from a fresh request on a warm engine through the first output token. It excludes model loading and HTTP transport. No prefix was reused. Cancellation and speculative decoding were off.
+
+### Revising an Inkling document over HTTP
+
+With `--sdep-cache` enabled, CrossInfer reused **1,984 tokens** on the first revision of a 2,000-token document. Time to first token fell from **498.54 ms** in 0.2.2rc2 to **89.55 ms** in 0.2.2rc3. The initial request took 54.64 ms longer. These figures summarize two runs per configuration.
+
+| Request | CrossInfer 0.2.2rc2 | CrossInfer 0.2.2rc3 | Splash 1.8.2 original |
+| --- | ---: | ---: | ---: |
+| Original document | 1,756.81 ms | 1,811.45 ms | **1,614.00 ms** |
+| Revised question | 498.54 ms | 89.55 ms | **57.53 ms** |
+| Same revision again | **10.22 ms** | 10.94 ms | 55.50 ms |
+
+## Gemma 4 E4B IT
+
+We measured the time to first visible text over local streaming HTTP. Each entry is the median of six warm requests with rotating server order. The follow-up adds 47 tokens to a 1,087-token history. The edit changes the question about a warehouse directory and removes a shipping log.
+
+| BF16 server | 1,024 tokens | Follow-up | 2,696 tokens | Edit, 1,014 tokens | Generation |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| CrossInfer 0.2.2rc2 | **396.69 ms** | **51.85 ms** | **1,070.62 ms** | **40.85 ms** | 43.62 tok/s |
+| llama.cpp b13331 | 421.06 ms | 83.83 ms | 1,089.96 ms | 421.49 ms | **44.81 tok/s** |
+| llama.cpp b13331, `--swa-full` | — | — | 1,072.84 ms | 47.70 ms | — |
+| Ollama 0.40.24 | 434.44 ms | 74.61 ms | 1,101.84 ms | 434.04 ms | 43.73 tok/s |
+
+CrossInfer and llama.cpp with `--swa-full` each reused 992 tokens on the edit. With default cache settings, llama.cpp reused one token and Ollama reused none. A dash marks an unmeasured scenario. Generation measures the 63 token intervals after the first text on the 1,024-token request.
+
+## Qwen3.5-9B
+
+| Server | Package | First text, 1,027 tokens | Generation |
+| --- | --- | ---: | ---: |
+| CrossInfer 0.2.2rc2 | MXFP4 | **1,124.87 ms** | **82.08 tok/s** |
+| Ollama 0.40.24 | Q4_K_M | 1,236.71 ms | 74.03 tok/s |
+
+The times are medians over six warm streaming requests. Both servers answered the test questions correctly. The packages use different quantization, so these measurements alone cannot establish equal quality.
+
+## Development history
+
+These December 16–19 results use earlier **development builds** on the same Mac. The Neural Engine figures describe an experimental build. The tables above cover the released Mac preview and its immediate predecessor.
+
+### December 19 update
+
+We compared two CrossInfer development builds on the same GPU. Each timing pair used the same model file and synthetic input tokens. The measurements below exclude model loading and HTTP transport.
+
+#### Adding text to a cached prompt
+
+We started each request with 992 tokens already processed. For Gemma 4 E4B IT Mixed, processing the next 22 tokens took **9.48 ms less**. Adding 31 tokens saved **30.46 ms**. Each cell is the median of four paired runs with alternating order.
+
+| Model | Tokens added | Previous build | New build |
+| --- | ---: | ---: | ---: |
+| Gemma 4 E4B IT Mixed | 22 | 52.50 ms | **43.02 ms** |
+| Gemma 4 E4B IT Mixed | 29 | 67.19 ms | **42.17 ms** |
+| Gemma 4 E4B IT Mixed | 31 | 73.36 ms | **42.90 ms** |
+| Gemma 4 E2B IT Mixed | 22 | 17.06 ms | **16.16 ms** |
+| Gemma 4 E2B IT Mixed | 29 | 20.82 ms | **16.08 ms** |
+| Gemma 4 E4B IT BF16 | 22 | 46.54 ms | 46.30 ms |
+| Gemma 4 E4B IT BF16 | 29 | 59.09 ms | **48.64 ms** |
+
+These timings cover only the added input. The end-to-end document edit below also includes serving and delivery of the first text. In a separate check on real text, the two builds chose the same most likely next token at all 320 tested positions across these three packages. That sample cannot establish general answer quality.
+
+#### Single-stream generation with Qwen3.5-9B
+
+| Initial prompt | Previous build | New build | Pairs favoring the new build |
+| ---: | ---: | ---: | ---: |
+| 1,024 tokens | 12.67 ms/token | **12.27 ms/token** | 20/20 |
+| 4,096 tokens | 13.20 ms/token | **12.63 ms/token** | 8/8 |
+
+We timed 24 generated tokens per block after warm-up, alternated the run order and report the median time per token. Both builds used the same MXFP4 package on the GPU and generated the same token sequence. Prompt processing is measured separately below. We did not observe a consistent improvement in single-stream generation for Gemma 4.
+
+### Inkling-2-Mini
+
+#### Single-stream decoding
+
+CrossInfer spent **1.55 ms less per output token** on the shorter prompt and **1.87 ms less** on the longer one. Both engines used BF16 for the dense weights, output head and KV cache. These measurements replace an earlier comparison that used different weight precisions.
+
+| Prompt tokens | CrossInfer | Splash 1.8.2 | Time saved per token |
+| ---: | ---: | ---: | ---: |
+| 512 | **17.26 ms/token** | 18.81 ms/token | **8.2%** |
+| 1,024 | **17.67 ms/token** | 19.54 ms/token | **9.6%** |
+
+Both engines used the same input token IDs and greedy decoding with speculation disabled. We rotated the run order and report the median of three warm runs of 32 generation steps, excluding prompt processing. The engines produced different continuations on both prompts, so the timings alone cannot establish equivalent answer quality.
+
+#### Time to first token
+
+In a separate test, CrossInfer returned the first token sooner at each of the five shorter prompt lengths. Splash led at all three longer lengths. The engines returned the same first token in all 44 pairs.
+
+| Prompt tokens | CrossInfer | Splash 1.8.2 | CrossInfer wins |
+| ---: | ---: | ---: | ---: |
+| 480 | **404.78 ms** | 425.67 ms | 6/6 |
+| 512 | **429.04 ms** | 445.49 ms | 6/6 |
+| 544 | **454.76 ms** | 478.47 ms | 6/6 |
+| 640 | **530.88 ms** | 545.23 ms | 6/6 |
+| 672 | **556.84 ms** | 584.11 ms | 6/6 |
+| 1,024 | 851.31 ms | **843.40 ms** | 0/4 |
+| 1,536 | 1,291.17 ms | **1,234.61 ms** | 0/6 |
+| 2,016 | 1,742.12 ms | **1,608.92 ms** | 0/4 |
+
+We ran 22 matched synthetic inputs twice, reversing engine order on the second pass. The table shows median latency at each length. Each run started without a cached prefix and timed a direct request through the first output token, excluding HTTP transport. CrossInfer used its optional fast mode for this test. Cancellation and speculative decoding were off.
+
+**Precision differed in this test.** CrossInfer used Q8 dense weights and a BF16 KV cache. Splash used BF16 dense weights and an INT8 KV cache. The short-prompt advantage ranged from 2.6% to 5.0%. At 2,016 tokens, Splash returned the first token 133.20 ms sooner.
+
+#### December 18 update
+
+The December 18 default reduced CrossInfer’s processing time for a 512-token prompt by **24.2%** on this Mac. The previous build already offered similar performance with an optional setting. At 2,016 tokens, the new default took **4.2% less time** than that setting.
+
+| Prompt tokens | Previous default | Previous optional setting | December 18 default |
+| ---: | ---: | ---: | ---: |
+| 512 | 567.20 ms | 430.22 ms | **430.14 ms** |
+| 1,024 | — | 851.04 ms | **837.68 ms** |
+| 1,536 | — | — | **1,265.17 ms** |
+| 2,016 | — | 1,742.24 ms | **1,669.85 ms** |
+
+These are standalone prompt-processing measurements. A dash marks an unmeasured configuration. We did not rerun Splash alongside these tests.
+
+### Gemma 4 E4B IT
+
+We gave each server a warehouse directory and a shipping log. We then removed the log and changed the question. CrossInfer reused **992 of the 1,014 tokens** in the revised prompt and returned the first text in **52.87 ms**.
+
+| BF16 server | Original request, 2,696 tokens | Revised request, 1,014 tokens | Tokens reused on edit |
+| --- | ---: | ---: | ---: |
+| CrossInfer | 1,216.79 ms | **52.87 ms** | 992 |
+| llama.cpp b13331, default | 1,089.54 ms | 420.82 ms | 1 |
+| Ollama 0.40.22, default | 1,105.15 ms | 434.10 ms | 0 |
+| llama.cpp b13331, `--swa-full` | **1,072.05 ms** | **46.80 ms** | 992 |
+
+Cache settings explain why the ranking changed after the edit. With `--swa-full`, llama.cpp reused the same prefix as CrossInfer and answered **6.07 ms sooner**. Both default comparison servers were faster on the original request.
+
+Each time is the median of six requests over local HTTP, measured through the first visible text. We rotated server order on the same Mac and excluded warm-ups. The messages, prompt lengths and answer text matched across servers.
+
+### Qwen3.5-9B
+
+Enabling the Apple Neural Engine alongside the GPU saved **116 ms** on a 1,024-token prompt. This comparison uses the same CrossInfer build and the same MXFP4 model on both sides.
+
+| Prompt tokens | GPU only | GPU + Neural Engine | Time saved |
+| ---: | ---: | ---: | ---: |
+| 512 | 562.66 ms | **504.24 ms** | 10.4% |
+| 1,024 | 1,128.57 ms | **1,012.34 ms** | 10.3% |
+| 2,016 | 2,264.36 ms | **2,094.35 ms** | 7.5% |
+
+We measured prompt processing alone. At each length we ran both settings and then repeated them in reverse order. Each cell is the mean of two runs. The Neural Engine option is experimental. In a separate check with the same text history at each step, the two settings selected the same most likely next token at **124 of 125** positions.

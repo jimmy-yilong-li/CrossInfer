@@ -1,6 +1,7 @@
 <p align="center">
   <strong>CrossInfer for Apple Silicon · 0.2.2rc3</strong><br>
   Run a local chat or start an HTTP server on your Mac.<br>
+  <a href="#highlights"><strong>Inkling-2-Mini vs. Splash 1.8.2</strong> · 12.1% and 14.7% less time per token in two BF16 decoding tests</a><br>
   <a href="python/README.md">Install and use the Mac runtime</a> · <a href="https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc3">Download the wheel</a>
 </p>
 
@@ -54,7 +55,9 @@
 
 <p align="center">
   <a href="#-news"><b>Latest news</b></a> ·
-  <a href="python/README.md">Mac runtime</a> ·
+  <a href="#highlights">Highlights</a> ·
+  <a href="#-runtime-architecture">Runtime architecture</a> ·
+  <a href="python/README.md">Mac guide</a> ·
   <a href="#-results-at-a-glance">Paper results</a> ·
   <a href="#-why-crossinfer">Why CrossInfer</a> ·
   <a href="#%EF%B8%8F-how-crossinfer-works">How It Works</a> ·
@@ -66,26 +69,87 @@
 
 ## 🔥 News
 
-- **[2026-12]** The [Mac runtime preview](python/README.md) supports local chat, text generation and HTTP serving on Apple Silicon. Supply a compatible model package and use CPython 3.12.
-- **[2026-11]** 🚀 **27B and counting.** Qwen3.6-27B and Qwen3.8-27B run with **17.5% higher throughput** and **22.8% lower** mean time to first token.
-- **[2026-10]** ⚡ **Sub-second first tokens on live video.** SDEP drops p95 time to first token on Apple M4 Max from **3.56 s to 0.86 s**.
+- **[2026-12-19]** [Mac runtime 0.2.2rc3](python/README.md) is available for Apple Silicon. Chat locally, serve requests over HTTP and [watch accelerator workloads](python/README.md#monitor-work). See [Highlights](#highlights) for the new comparisons with Splash, llama.cpp and Ollama.
+- **[2026-12-07]** CrossInfer added CIX package support for Inkling-2-Mini and SDEP v3 live batching for concurrent answers.
+- **[2026-11-29]** The Apple Silicon development build ran the 26.4B Inkling-2-Mini model on a 64 GB M4 Max, generating about **50 tokens/s** for one answer after a 32,768-token prefix.
+- **[2026-11]** 🚀 **27B and counting.** On Qwen3.6-27B and Qwen3.8-27B, SDEP delivered **up to 17.5% higher request throughput** and **up to 22.8% lower mean time to first token** than **GPU-only execution with context reuse**. The [paper](https://arxiv.org/abs/2610.35309) used eight video frames and eight queued queries.
+- **[2026-10]** ⚡ **Sub-second first tokens on live video.** On Apple M4 Max, SDEP cut p95 time to first token from **3.56 s to 0.86 s** versus GPU-only execution with context reuse on the same Qwen2.5-VL-3B stream.
 - **[2026-10]** 📄 The paper is out on [arXiv](https://arxiv.org/abs/2610.35309).
+
+## Highlights
+
+### Inkling-2-Mini vs. [Splash 1.8.2](https://github.com/incoai/splash/releases/tag/1.8.2)
+
+**Mac Studio · M4 Max · 40 GPU cores · 64 GB · CrossInfer 0.2.2rc3**
+
+CrossInfer used **12.1% and 14.7% less time per token** in two single-stream decoding tests. Both engines used BF16 dense weights, output head and KV cache, with speculative decoding off.
+
+| Prompt | CrossInfer | Splash | Time saved per token |
+| ---: | ---: | ---: | ---: |
+| 512 tokens | **16.06 ms** | 18.27 ms | **2.21 ms** |
+| 1,024 tokens | **16.34 ms** | 19.16 ms | **2.82 ms** |
+
+For **time to first token**, CrossInfer had lower latency in **30/30** pairs at 480–672 tokens and **4/4** at 1,024. Splash won **10/10** at 1,536 and 2,016. These tests used different weight and cache precision. [See all eight lengths, test settings and earlier results](python/README.md#inkling-2-mini).
+
+### Gemma and Qwen vs. llama.cpp and Ollama
+
+In a separate Mac Studio HTTP test with **CrossInfer 0.2.2rc2**, Gemma 4 E4B IT returned the first text after an edit in **40.85 ms**. Both CrossInfer and llama.cpp with `--swa-full` reused 992 of 1,014 tokens. With default cache settings, llama.cpp reused one token and Ollama reused none.
+
+| Gemma 4 E4B IT · BF16 | 1,024 tokens | 2,696 tokens | Revised question | Generation |
+| --- | ---: | ---: | ---: | ---: |
+| CrossInfer | **396.69 ms** | **1,070.62 ms** | **40.85 ms** | 43.62 tok/s |
+| llama.cpp b13331 | 421.06 ms | 1,089.96 ms | 421.49 ms | **44.81 tok/s** |
+| llama.cpp b13331 with `--swa-full` | — | 1,072.84 ms | 47.70 ms | — |
+| Ollama 0.40.24 | 434.44 ms | 1,101.84 ms | 434.04 ms | 43.73 tok/s |
+
+**Qwen3.5-9B** generated **82.08 tok/s** on CrossInfer and **74.03 tok/s** on Ollama after a 1,027-token prompt. CrossInfer used MXFP4 and Ollama used Q4_K_M. [Mac benchmarks and version history](python/README.md#mac-studio-benchmarks) include the earlier Gemma and Qwen comparisons, short additions to a cached prompt and the Neural Engine experiments.
+
+## 🧩 Runtime Architecture
+
+**Mac runtime 0.2.2rc3** runs on Apple Silicon. Each session uses a local model package. Applications can send a single prompt, continue a conversation or stream an answer over HTTP.
+
+```mermaid
+flowchart TB
+    cli["Terminal · chat or generate"] --> runtime
+    py["Python application"] --> runtime
+    client["HTTP client"] --> server["Local server"]
+    server --> runtime
+    server -->|"Concurrent Inkling requests"| sdep["SDEP · batching and optional prefix reuse"]
+    sdep --> runtime
+    model["Local model · .cix or .cimp"] --> runtime["CrossInfer for Apple Silicon"]
+    runtime --> gpu["Metal GPU · all four model families"]
+    runtime --> cpu["CPU · Inkling-2-Mini"]
+    gpu --> result["Text or streamed tokens"]
+    cpu --> result
+    server -.-> monitor["Workload · CLI or /v1/workload"]
+```
+
+[Install and run](python/README.md#install) · [Start a server](python/README.md#serve-a-local-application) · [Watch SDEP workload allocation](python/README.md#monitor-work) · [Paper system diagram](#paper-system)
+
+## 📈 Progress
+
+| Available on Mac | Coverage |
+| --- | --- |
+| Local chat, generation and HTTP streaming | Inkling-2-Mini, Gemma 3 4B IT, Gemma 4 E2B / E4B IT and Qwen3.5 0.8B / 4B / 9B |
+| Concurrent serving | Inkling-2-Mini with `--sdep` for greedy requests |
+| Shared prompt reuse | Inkling-2-Mini with `--sdep-cache` for trusted clients |
+| Workload reporting | `crossinfer workload --watch` or `GET /v1/workload` |
 
 ## 🏆 Results at a Glance
 
 Highlights from the paper’s streaming and multi-engine experiments.
 
 <p align="center">
-  <img src="assets/comparison.png" width="100%" alt="CrossInfer versus baseline: 4.1x faster tail first token, 3.0x faster average first token, 4.6x faster first token after handoff, 2.48x throughput">
+  <img src="assets/comparison.png" width="100%" alt="Paper results for live video, context handoff and throughput. Each baseline is listed below.">
 </p>
 
-- ⚡ **4.1× faster** tail first token on live video, and **every first token arrives within one second**
-- 🚀 **4.6× faster** first token by continuing from another engine's KV state
-- 📈 **2.48×** request throughput and **70.8%** lower mean time to first token on Apple M4 Max
-- 🎯 **72.7% faster** query completion with SDEP on Rockchip RK3588
-- 🔀 **+52%** request throughput from concurrent sequences on RK3588, and up to **+37.2%** over the best single engine across models
-- 🧠 **+72.4%** throughput across Qwen3.5 0.8B–9B, and **+17.5%** on 27B models
-- 🥊 **29.6% faster than MLX** on 64-frame video, **23% more throughput than MLX** on FastVLM, and **23.6% less energy than llama.cpp**
+- ⚡ **4.1× faster p95 time to first token** than GPU-only execution with context reuse. Every query on the 32-frame M4 Max video stream received its first token within one second.
+- 🚀 **4.6× faster first token** for CPU answers on RK3588. Continuing from GPU context took 319 ms, compared with 1,482 ms to recompute the prefix.
+- 📈 **2.48× the request throughput** and **70.8% lower mean time to first token** on M4 Max compared with the same engines running sequentially without context reuse.
+- 🎯 **72.7% less time to complete a query** on RK3588 with a short queue. Waiting for CPU context reuse beat sending the query to the idle GPU.
+- 🔀 **Up to 52% higher throughput** than GPU-only execution across 2–16 streams on RK3588. With four FastVLM-0.5B requests the gain over the best single engine was **37.2%**.
+- 🧠 On Qwen3.5 0.8B–9B with 32-token answers, throughput rose **up to 72.4%** over the same pipeline with overlap disabled. At 27B, SDEP gained **up to 17.5%** over GPU-only execution with context reuse.
+- 🥊 CrossInfer delivered **29.6% more throughput than GPU-only MLX** on 64-frame video and **up to 23% more than GPU-only MLX** on FastVLM-1.5B. On a single Qwen2.5-VL-3B request it used **23.6% less energy than llama.cpp**.
 - ✅ **Exact outputs:** every answer matches its serial reference, token for token
 
 ## 💡 Why CrossInfer
@@ -104,8 +168,12 @@ Edge SoCs combine CPUs, GPUs, and NPUs, yet runtimes for multimodal large langua
 
 ## ⚙️ How CrossInfer Works
 
+### Paper system
+
+The paper follows video frames from visual encoding through streaming generation. For the installed Mac preview and its HTTP service, see [Runtime Architecture](#-runtime-architecture).
+
 <p align="center">
-  <img src="assets/overview.png" width="100%" alt="CrossInfer overview">
+  <img src="assets/overview.png" width="100%" alt="Paper system for video workloads with visual encoding, shared context and CPU and GPU generation">
 </p>
 
 - 🧬 **Versioned context.** Each query binds a published context version *C<sub>t</sub>* and answers on a private branch, so new frames never disturb an answer in flight.
@@ -130,12 +198,12 @@ Edge SoCs combine CPUs, GPUs, and NPUs, yet runtimes for multimodal large langua
 <p align="center">
   <img src="assets/sdep_mechanisms.png" width="80%" alt="SDEP mechanisms on Apple M4 Max">
 </p>
-<p align="center"><b>Every SDEP mechanism stacks up.</b> On a live Apple M4 Max stream, p95 time to first token falls from 3.56 s to 2.34 s, 1.21 s and finally 0.86 s. Under backlog, throughput climbs from 1.53 to 2.08 req/s.</p>
+<p align="center"><b>Live video on M4 Max.</b> Starting from GPU-only execution with context reuse, p95 time to first token falls from 3.56 s to 2.34 s, 1.21 s and finally 0.86 s. Under backlog, throughput climbs from 1.53 to 2.08 req/s.</p>
 
 <p align="center">
   <img src="assets/speedup_overview.png" width="62%" alt="Stateful Streaming Generation speedup on three SoCs">
 </p>
-<p align="center"><b>Stateful Streaming Generation everywhere:</b> 2.48× on Apple M4 Max, 1.57× on Rockchip RK3588 and 1.24× on Qualcomm QCS6490.</p>
+<p align="center"><b>Stateful Streaming Generation.</b> Throughput reached 2.48× on M4 Max and 1.57× on RK3588 versus sequential execution without context reuse. On QCS6490 it reached 1.24× versus sequential execution with context reuse.</p>
 
 <p align="center">
   <img src="assets/m4max_single_request.png" width="62%" alt="Single request on Apple M4 Max">
@@ -152,16 +220,18 @@ Edge SoCs combine CPUs, GPUs, and NPUs, yet runtimes for multimodal large langua
   </tr>
   <tr>
     <td align="center"><b>Across models and SoCs:</b> both execution modes beat the best single engine by up to 37.2%.</td>
-    <td align="center"><b>More streams, more speed:</b> up to +29.1% on Apple M4 Max and +36.3% at eight streams on RK3588.</td>
+    <td align="center"><b>Concurrent streams.</b> Overlapping requests raised throughput by up to 29.1% on Apple M4 Max versus running without overlap. At eight streams, RK3588 gained 36.3% over GPU-only execution.</td>
   </tr>
 </table>
 
 <p align="center">
   <img src="assets/rk3588_sdep.png" width="60%" alt="SDEP on Rockchip RK3588">
 </p>
-<p align="center"><b>SDEP always picks the winner:</b> the faster engine in all nine RK3588 settings, 72.7% faster query completion, and 19.6% more throughput with 34.9% lower time to first token on two live streams.</p>
+<p align="center"><b>SDEP selected the faster engine in all nine RK3588 tests.</b> Compared with the best single engine with context reuse, SDEP served two live streams with 19.6% higher throughput and 34.9% lower mean time to first token.</p>
 
 ## 🖥️ Platforms and Models
+
+The table covers the paper experiments. The [Mac preview](#-progress) has its own model list.
 
 | Device (SoC) | Vision | Language engines | State continuation |
 |---|---|---|---|
@@ -184,6 +254,12 @@ crossinfer chat --pkg "$MODEL" --temperature 0
 ```
 
 [Mac guide for one-shot generation, HTTP serving and live workload monitoring](python/README.md)
+
+## 📦 What's Inside
+
+- [Mac installation and user guide](python/README.md) with chat, HTTP streaming, workload monitoring and benchmark tables.
+- [Mac runtime release](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc3) for arm64 CPython 3.12. Bring your own compatible model package.
+- [Paper](https://arxiv.org/abs/2610.35309) and [multimodal results](#-results-at-a-glance) on Apple, Rockchip and Qualcomm devices.
 
 ## 📚 Citation
 
