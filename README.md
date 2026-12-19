@@ -1,14 +1,20 @@
+<h1 align="center">CrossInfer</h1>
+
 <p align="center">
-  <strong>CrossInfer for Apple Silicon · 0.2.2rc4</strong><br>
-  Run a local chat or start an HTTP server on your Mac.<br>
-  <a href="#-quick-start">Install and use the Mac runtime</a> · <a href="https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc4">Download the wheel</a>
+  <strong>A lightweight runtime for efficient inference across CPUs, GPUs and NPUs</strong><br>
+  Start generating on the GPU and continue on the CPU without reprocessing the prompt.
+</p>
+
+<p align="center">
+  <a href="#-quick-start"><img src="https://img.shields.io/badge/Apple-M4%20Max-111111?logo=apple&logoColor=white" alt="Apple M4 Max"></a>
+  <a href="#amd-ryzen-ai-max-388"><img src="https://img.shields.io/badge/AMD-Ryzen%20AI%20Max%2B%20388-B31B1B" alt="AMD Ryzen AI Max+ 388"></a>
+  <a href="#%EF%B8%8F-platforms-and-models"><img src="https://img.shields.io/badge/Rockchip-RK3588-0E7490" alt="Rockchip RK3588"></a>
+  <a href="#%EF%B8%8F-platforms-and-models"><img src="https://img.shields.io/badge/Qualcomm-QCS6490-3253DC?logo=qualcomm&logoColor=white" alt="Qualcomm QCS6490"></a>
 </p>
 
 <p align="center">
   <img src="assets/hero.png" width="100%" alt="CrossInfer: 4.1x faster tail first token, every first token under one second, 4.6x faster first token, 2.48x higher throughput">
 </p>
-
-<h1 align="center">CrossInfer</h1>
 
 <h3 align="center">Shared Context, Separate Engines:<br>Stateful Streaming Inference for Multimodal LLMs on Edge SoCs</h3>
 
@@ -32,13 +38,6 @@
   <a href="https://arxiv.org/pdf/2610.35309"><img src="https://img.shields.io/badge/Paper-PDF-blue.svg" alt="Paper PDF"></a>
   <a href="#-news"><img src="https://img.shields.io/badge/Scheduler-SDEP_v3-007D77" alt="SDEP v3 news"></a>
   <a href="#-citation"><img src="https://img.shields.io/badge/Cite-BibTeX-green.svg" alt="BibTeX"></a>
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Apple-M4%20Max-111111?logo=apple&logoColor=white" alt="Apple M4 Max">
-  <a href="#amd-ryzen-ai-max-388"><img src="https://img.shields.io/badge/AMD-Ryzen%20AI%20Max%2B%20388-B31B1B" alt="AMD Ryzen AI Max+ 388"></a>
-  <img src="https://img.shields.io/badge/Rockchip-RK3588-0E7490" alt="Rockchip RK3588">
-  <img src="https://img.shields.io/badge/Qualcomm-QCS6490-3253DC?logo=qualcomm&logoColor=white" alt="Qualcomm QCS6490">
 </p>
 
 <p align="center">
@@ -150,7 +149,9 @@ Medians of four warm runs per engine on the same prompts, with 129 output tokens
 
 ## 🧩 Runtime Architecture
 
-**Mac runtime 0.2.2rc4** runs on Apple Silicon. Each session uses a local model package. Applications can send a single prompt, continue a conversation or stream an answer over HTTP.
+CrossInfer coordinates language and vision workloads across the processors available on a device. See [platforms and models](#%EF%B8%8F-platforms-and-models) for the configurations tested on Apple Silicon, AMD, Rockchip and Qualcomm hardware.
+
+**Mac runtime 0.2.2rc4** · The diagram shows the Apple Silicon release. Each session uses a local model package. Applications can send a single prompt, continue a conversation or stream an answer over HTTP.
 
 ```mermaid
 flowchart TB
@@ -289,6 +290,8 @@ The table covers the paper experiments. See the [Mac preview](#-progress) for su
 **Other evaluated models:** Qwen2.5-VL-3B · Qwen3.5 0.8B–9B · Qwen3.6-27B · Qwen3.8-27B · LLaVA-OneVision 0.5B / 7B · FastVLM 0.5B / 1.5B
 
 ## 🚀 Quick Start
+
+**Mac runtime 0.2.2rc4** · [Download the wheel](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc4) · [Installation guide](python/README.md#install)
 
 Use an Apple Silicon Mac with macOS 14 or later and arm64 CPython 3.12. Model weights are separate. Replace the example path with your local package.
 
