@@ -1,8 +1,8 @@
 <p align="center">
-  <strong>CrossInfer for Apple Silicon · 0.2.2rc3</strong><br>
+  <strong>CrossInfer for Apple Silicon · 0.2.2rc4</strong><br>
   Run a local chat or start an HTTP server on your Mac.<br>
-  <a href="#highlights"><strong>Inkling-2-Mini</strong> · Up to 14.7% less time per token than Splash 1.8.2</a><br>
-  <a href="python/README.md">Install and use the Mac runtime</a> · <a href="https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc3">Download the wheel</a>
+  <a href="#highlights"><strong>Inkling-2-Mini</strong> · Up to 13.7% less time per token than Splash 1.8.2</a><br>
+  <a href="#-quick-start">Install and use the Mac runtime</a> · <a href="https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc4">Download the wheel</a>
 </p>
 
 <p align="center">
@@ -71,7 +71,7 @@
 ## 🔥 News
 
 - **[2026-12-19]** [AMD Ryzen AI Max+ 388](#amd-ryzen-ai-max-388) · With a 1,024-token prompt, Qwen3.5-4B produced its first token in **409 ms** on CrossInfer vs. **729 ms** on llama.cpp Vulkan.
-- **[2026-12-19]** [Mac runtime 0.2.2rc3](python/README.md) is available for Apple Silicon. Chat locally, serve requests over HTTP and [watch accelerator workloads](python/README.md#monitor-work). See [Highlights](#highlights) for the new comparisons with Splash, llama.cpp and Ollama.
+- **[2026-12-19]** [Mac runtime 0.2.2rc4](#-quick-start) for Apple Silicon is a **10.9% smaller download** than rc3. Chat locally, serve requests over HTTP and [watch accelerator workloads](python/README.md#monitor-work). See [Highlights](#highlights) for comparisons with Splash, llama.cpp and Ollama.
 - **[2026-12-07]** CrossInfer added CIX package support for Inkling-2-Mini and SDEP v3 live batching for concurrent answers.
 - **[2026-11-29]** The Apple Silicon development build ran the 26.4B Inkling-2-Mini model on a 64 GB M4 Max, generating about **50 tokens/s** for one answer after a 32,768-token prefix.
 - **[2026-11]** 🚀 **27B and counting.** On Qwen3.6-27B and Qwen3.8-27B, SDEP increased request throughput by **up to 17.5%** and reduced mean time to first token by **up to 22.8%** vs. **Full Metal**.
@@ -82,16 +82,16 @@
 
 ### Inkling-2-Mini vs. [Splash 1.8.2](https://github.com/incoai/splash/releases/tag/1.8.2)
 
-**Mac Studio · M4 Max · 40 GPU cores · 64 GB · CrossInfer 0.2.2rc3**
+**Mac Studio · M4 Max · 40 GPU cores · 64 GB · CrossInfer 0.2.2rc4**
 
-CrossInfer used **12.1% and 14.7% less time per token** in two single-stream decoding tests. Both engines used BF16 dense weights, output head and KV cache, with speculative decoding off.
+CrossInfer used **10.6% and 13.7% less time per token** in two single-stream decoding tests. Both engines used BF16 dense weights, output head and KV cache, with speculative decoding off. Each result is the median of three 32-step runs.
 
 | Prompt | CrossInfer | Splash | Time saved per token |
 | ---: | ---: | ---: | ---: |
-| 512 tokens | **16.06 ms** | 18.27 ms | **2.21 ms** |
-| 1,024 tokens | **16.34 ms** | 19.16 ms | **2.82 ms** |
+| 512 tokens | **16.89 ms** | 18.88 ms | **1.99 ms** |
+| 1,024 tokens | **16.97 ms** | 19.66 ms | **2.69 ms** |
 
-For **time to first token**, CrossInfer had lower latency in **30/30** pairs at 480–672 tokens and **4/4** at 1,024. Splash won **10/10** at 1,536 and 2,016. These tests used different weight and cache precision. [See all eight lengths, test settings and earlier results](python/README.md#inkling-2-mini).
+For **time to first token**, CrossInfer was faster in **30/30** pairs at 480–672 tokens and **4/4** at 1,024. Splash was faster in **9/10** at 1,536 and 2,016. These first-token tests used different weight and cache precision. [Earlier rc3 results and test settings](python/README.md#inkling-2-mini).
 
 ### Gemma and Qwen vs. llama.cpp and Ollama
 
@@ -120,7 +120,7 @@ Medians of four warm runs per engine on the same prompts, with 129 output tokens
 
 ## 🧩 Runtime Architecture
 
-**Mac runtime 0.2.2rc3** runs on Apple Silicon. Each session uses a local model package. Applications can send a single prompt, continue a conversation or stream an answer over HTTP.
+**Mac runtime 0.2.2rc4** runs on Apple Silicon. Each session uses a local model package. Applications can send a single prompt, continue a conversation or stream an answer over HTTP.
 
 ```mermaid
 flowchart TB
@@ -265,17 +265,17 @@ Use an Apple Silicon Mac with macOS 14 or later and arm64 CPython 3.12. Model we
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install --only-binary=:all: "https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc3/crossinfer_runtime-0.2.2rc3-cp312-cp312-macosx_14_0_arm64.whl#sha256=739c07f72b90e8cb72d1523872a6520991b6c75f2f5301d81777ead13caa52f7"
+python -m pip install --only-binary=:all: "https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc4/crossinfer_runtime-0.2.2rc4-cp312-cp312-macosx_14_0_arm64.whl#sha256=a9882f1797c5a33d98f4e2ac00102bef3010f746c535bacfd314f91a477abc0e"
 export MODEL="$HOME/Models/model.cix"
 crossinfer chat --pkg "$MODEL" --temperature 0
 ```
 
-[Mac guide for one-shot generation, HTTP serving and live workload monitoring](python/README.md)
+[Chat examples, HTTP serving and live workload monitoring](python/README.md#chat-or-generate-once)
 
 ## 📦 What's Inside
 
 - [Mac installation and user guide](python/README.md) with chat, HTTP streaming, workload monitoring and benchmark tables.
-- [Mac runtime release](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc3) for arm64 CPython 3.12. Bring your own compatible model package.
+- [Mac runtime release](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc4) for arm64 CPython 3.12. Bring your own compatible model package.
 - [Paper](https://arxiv.org/abs/2610.35309) and [multimodal results](#-results-at-a-glance) on Apple, Rockchip and Qualcomm devices.
 
 ## 📚 Citation
