@@ -1,8 +1,7 @@
 <p align="center">
-  <strong>⚡ CrossInfer vs. Splash 1.8.2 · Inkling-2-Mini on M4 Max</strong><br>
-  <strong>8.2% and 9.6% less time per output token</strong> in two ordinary decoding tests with matched BF16 settings<br>
-  <strong>Faster first token in 30/30 paired runs</strong> at 480–672 tokens with different precision settings<br>
-  <sub>Mac development builds · <a href="python/README.md">Results by prompt length, including where Splash led →</a></sub>
+  <strong>CrossInfer for Apple Silicon · 0.2.2rc3</strong><br>
+  Run a local chat or start an HTTP server on your Mac.<br>
+  <a href="python/README.md">Install and use the Mac runtime</a> · <a href="https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc3">Download the wheel</a>
 </p>
 
 <p align="center">
@@ -67,65 +66,10 @@
 
 ## 🔥 News
 
-**December 19, 2026 · [Mac runtime benchmarks](python/README.md) · M4 Max, 64 GB**
-
-| Test | CrossInfer | Comparison |
-| --- | ---: | --- |
-| Gemma 4 E4B IT Mixed · add 22 tokens to a 992-token prefix | **43.02 ms** | 52.50 ms with the previous CrossInfer build |
-| Qwen3.5-9B · generation after a 1,024-token prompt | **12.27 ms/token** | 12.67 ms/token with the previous CrossInfer build |
-| Inkling-2-Mini · ordinary decoding after 512 tokens | **17.26 ms/token** | 18.81 ms/token with [Splash 1.8.2](https://github.com/incoai/splash/releases/tag/1.8.2) |
-| Inkling-2-Mini · ordinary decoding after 1,024 tokens | **17.67 ms/token** | 19.54 ms/token with Splash |
-| Gemma 4 E4B IT · first text after a document edit | **52.87 ms** | 420.82 ms with llama.cpp and 434.10 ms with Ollama at default cache settings |
-| Qwen3.5-9B · processing 1,024 tokens | **1,012.34 ms** with GPU + Neural Engine | 1,128.57 ms with CrossInfer on the GPU alone |
-
-**December 19 update.** Gemma 4 E4B IT Mixed took **18.1% less time** to process a 22-token addition. Qwen3.5-9B generated tokens faster in **20 of 20** paired measurements. Both comparisons use development builds on the same Mac. [Test conditions and other input lengths](python/README.md#december-19-update)
-
-**Inkling-2-Mini.** Both engines decoded with BF16 dense weights, output head and KV cache, with speculation off. The continuations differed. A separate first-token test used different weight and cache precision. CrossInfer cut median latency by **2.6–5.0%** at the five shorter lengths. Splash led in all 14 pairs at 1,024–2,016 tokens.
-
-**Gemma 4.** CrossInfer reused 992 of 1,014 tokens after the edit. With `--swa-full`, llama.cpp reused the same prefix and led at **46.80 ms**.
-
-**Qwen3.5.** Enabling the Neural Engine reduced CrossInfer’s prompt processing time by **10.3%** at 1,024 tokens. [Full Mac results and test conditions →](python/README.md)
-
-**December 7, 2026 · Native runtime progress**
-
-| 📦 CIX packages | ⇄ SDEP v3 live batching | ⚡ Inkling-2-Mini cross-accelerator inference optimization |
-| :--- | :--- | :--- |
-| The runtime opens production-size Inkling-2-Mini from a **single-file CIX package** (v1.0 draft). Large weight and scale planes stay **file-backed**, and the released **NVFP4 and MXFP8 experts run without re-quantization**. | Concurrent answers now **share each Metal decode step**, and an answer can still move between Metal and the CPU at a token boundary. | Inkling-2-Mini inference is optimized for each accelerator on the Mac: **hand-written Metal kernels** on the GPU, **Arm NEON and Accelerate** on the CPU, and an optional **Core ML vision encoder on the Neural Engine**. The GPU and CPU engines read **one copy of the weights and KV** in unified memory. |
-
-The native runtime is in private development and will be released in this repository once it is complete. The [runtime architecture](#-runtime-architecture) and [progress](#-progress) sections below describe it.
-
-**November 29, 2026 · Apple Silicon development preview**
-
-| 🧠 Inkling-2-Mini | ⇄ SDEP v3 |
-| :--- | :--- |
-| CrossInfer now runs Thinking Machines Lab’s **26.4B multimodal model** with a native Metal vision encoder and Metal or Arm CPU text generation. On a **64 GB M4 Max**, one answer decoded at **about 50 tokens/s** after a **32,768-token prefix**. | When a new frame arrives, Metal can hand a live answer to the CPU and start ingesting the frame. Once Metal is free, the answer can move back at a token boundary and join other answers in a GPU batch. |
-
-The Inkling runtime and SDEP v3 are running in our development build. The Quick Start below builds the public paper implementation.
-
+- **[2026-12]** The [Mac runtime preview](python/README.md) supports local chat, text generation and HTTP serving on Apple Silicon. Supply a compatible model package and use CPython 3.12.
 - **[2026-11]** 🚀 **27B and counting.** Qwen3.6-27B and Qwen3.8-27B run with **17.5% higher throughput** and **22.8% lower** mean time to first token.
 - **[2026-10]** ⚡ **Sub-second first tokens on live video.** SDEP drops p95 time to first token on Apple M4 Max from **3.56 s to 0.86 s**.
 - **[2026-10]** 📄 The paper is out on [arXiv](https://arxiv.org/abs/2610.35309).
-
-## 🧩 Runtime Architecture
-
-<p align="center">
-  <img src="assets/runtime_architecture_v3.png" width="100%" alt="CrossInfer native runtime architecture. Entry points send queries to SDEP v3, which places each query on the Metal 3 engine, in a Metal batch or on the CPU engine. Vision runs on Metal or on an optional Neural Engine sidecar. Both engines read one paged KV pool in unified memory.">
-</p>
-
-SDEP v3 keeps a versioned stream context, so a new frame never changes the version an answer is reading. It places each query on Metal, in a Metal batch or on the CPU, lets concurrent answers share one Metal step, and moves answers between the engines at token boundaries. Both engines read the same weights and paged KV in unified memory, so a move shares the full KV instead of copying it. The diagram source is [`assets/runtime_architecture_v3.svg`](assets/runtime_architecture_v3.svg).
-
-## 📈 Progress
-
-| Area | Status | Scope |
-| :--- | :--- | :--- |
-| Native Metal and CPU engines | ✅ Done | Inkling-2-Mini text and vision · hand-written MSL kernels · Arm NEON + Accelerate |
-| Model packages | ✅ Done | CIX (v1.0 draft, single file) and CIM1 (`.cimp`) · native NVFP4/MXFP8 experts |
-| SDEP v3 scheduling | ✅ Done | Versioned stream context · token-boundary handoff in both directions · live batching |
-| Serving correctness | ✅ Done | Transactional KV growth · one chat completion path · per-query failure isolation · CI on macOS and Linux |
-| Neural Engine vision | 🚧 Partly done | Optional Core ML route with Metal fallback · next: bind each sidecar to its vision package, mask padded inputs |
-| Load-time validation | ⏭️ Next | Check block scales on every package load path |
-| Long-context and decode performance | ⏭️ Next | Profiling at 32K and faster decode |
-| Serving and apps | ⏭️ Planned | A serving API and client apps on top of the runtime |
 
 ## 🏆 Results at a Glance
 
@@ -221,7 +165,6 @@ Edge SoCs combine CPUs, GPUs, and NPUs, yet runtimes for multimodal large langua
 
 | Device (SoC) | Vision | Language engines | State continuation |
 |---|---|---|---|
-| Apple M4 Max · Inkling development preview | Native Metal | Metal and Arm NEON CPU | SDEP v3 moves live answers in both directions |
 | Mac Studio (Apple M4 Max) | Core ML on the ANE, or MLX | ggml on CPU and Metal | ✅ CPU ↔ Metal contexts · ✅ Metal → CPU prefilled answers |
 | Orange Pi 5 Ultra (Rockchip RK3588) | RKNN on the NPU | MNN on CPU and Mali-G610 | ✅ GPU → CPU KV import |
 | Rubik Pi 3 (Qualcomm QCS6490) | ONNX Runtime QNN on the Hexagon NPU | MNN on CPU and Adreno 643 | ✅ GPU → CPU KV import |
@@ -230,37 +173,17 @@ Edge SoCs combine CPUs, GPUs, and NPUs, yet runtimes for multimodal large langua
 
 ## 🚀 Quick Start
 
-Build the public Apple Silicon reference libraries with CMake and the Xcode command-line tools.
+Use an Apple Silicon Mac with macOS 14 or later and arm64 CPython 3.12. Model weights are separate. Replace the example path with your local package.
 
-```bash
-make -C crane
-cmake -S tools/edgeflow_llm_runtime -B build/runtime -DGGML_NATIVE=ON -DGGML_BLAS=ON -DGGML_BLAS_VENDOR=Apple
-cmake --build build/runtime --target edgeflow_llm edgeflow_coreml_surface -j 4
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install --only-binary=:all: "https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc3/crossinfer_runtime-0.2.2rc3-cp312-cp312-macosx_14_0_arm64.whl#sha256=739c07f72b90e8cb72d1523872a6520991b6c75f2f5301d81777ead13caa52f7"
+export MODEL="$HOME/Models/model.cix"
+crossinfer chat --pkg "$MODEL" --temperature 0
 ```
 
-With the Mac Python dependencies installed, these model-free tests exercise context snapshots and the queue that passes visual features between engines.
-
-```bash
-python3 -m pytest -q tests/test_crossinfer_root_state.py tests/test_surface_session.py
-```
-
-## 📦 What's Inside
-
-This repository provides a selected **reference implementation** of CrossInfer's runtime components. It is **not a complete reproduction package** for the paper.
-
-| Public component | What to explore |
-| --- | --- |
-| [Apple language runtime](tools/edgeflow_llm_runtime/include/edgeflow_llm/edgeflow_llm.h) | The C interface for CPU and Metal sessions, KV state, and generation. |
-| [Session bindings](src/edgeflow_split/crossinfer_session.py) | How Python code exports a context, forks a sequence, and continues generation. |
-| [Core ML visual features](src/edgeflow_split/coreml_surface.py) | How the visual encoder hands its output to the language runtime through an IOSurface. |
-| [Shared MNN state](RK3588/edgeflow_rk3588/runtime/tabm/retained_lane.py) | Retained inference state used by the Rockchip RK3588 and Qualcomm QCS6490 runtimes. |
-
-<details>
-<summary><b>🔬 How the Mac experiments were evaluated</b></summary>
-
-The paper compares Metal-only execution with context reuse against SDEP placement, where Metal prefills a query and the CPU continues decoding. Both arms use the same frame history and Core ML visual backend. Independent serial runs supply phase timings and reference tokens. The evaluation warms the workload shapes, alternates the two configurations over three repeats, and records time to first token, completion latency and output agreement.
-
-</details>
+[Mac guide for one-shot generation, HTTP serving and live workload monitoring](python/README.md)
 
 ## 📚 Citation
 
