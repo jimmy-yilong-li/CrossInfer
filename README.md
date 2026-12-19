@@ -37,7 +37,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Apple-M4%20Max-111111?logo=apple&logoColor=white" alt="Apple M4 Max">
-  <a href="#amd-radeon-8060s"><img src="https://img.shields.io/badge/AMD-Radeon%208060S-B31B1B" alt="AMD Radeon 8060S"></a>
+  <a href="#amd-ryzen-ai-max-388"><img src="https://img.shields.io/badge/AMD-Ryzen%20AI%20Max%2B%20388-B31B1B" alt="AMD Ryzen AI Max+ 388"></a>
   <img src="https://img.shields.io/badge/Rockchip-RK3588-0E7490" alt="Rockchip RK3588">
   <img src="https://img.shields.io/badge/Qualcomm-QCS6490-3253DC?logo=qualcomm&logoColor=white" alt="Qualcomm QCS6490">
 </p>
@@ -70,7 +70,7 @@
 
 ## 🔥 News
 
-- **[2026-12-19]** [AMD Radeon 8060S](#amd-radeon-8060s) · With a 1,024-token prompt, Qwen3.5-4B produced its first token in **409 ms** on CrossInfer vs. **729 ms** on llama.cpp Vulkan.
+- **[2026-12-19]** [AMD Ryzen AI Max+ 388](#amd-ryzen-ai-max-388) · With a 1,024-token prompt, Qwen3.5-4B produced its first token in **409 ms** on CrossInfer vs. **729 ms** on llama.cpp Vulkan.
 - **[2026-12-19]** [Mac runtime 0.2.2rc3](python/README.md) is available for Apple Silicon. Chat locally, serve requests over HTTP and [watch accelerator workloads](python/README.md#monitor-work). See [Highlights](#highlights) for the new comparisons with Splash, llama.cpp and Ollama.
 - **[2026-12-07]** CrossInfer added CIX package support for Inkling-2-Mini and SDEP v3 live batching for concurrent answers.
 - **[2026-11-29]** The Apple Silicon development build ran the 26.4B Inkling-2-Mini model on a 64 GB M4 Max, generating about **50 tokens/s** for one answer after a 32,768-token prefix.
@@ -106,9 +106,9 @@ In a separate Mac Studio HTTP test with **CrossInfer 0.2.2rc2**, Gemma 4 E4B IT 
 
 **Qwen3.5-9B** generated **82.08 tok/s** on CrossInfer and **74.03 tok/s** on Ollama after a 1,027-token prompt. CrossInfer used MXFP4 and Ollama used Q4_K_M. [Mac benchmarks and version history](python/README.md#mac-studio-benchmarks) include the earlier Gemma and Qwen comparisons, short additions to a cached prompt and the Neural Engine experiments.
 
-### AMD Radeon 8060S
+### AMD Ryzen AI Max+ 388
 
-**Qwen3.5-4B vs. llama.cpp Vulkan** · With a 1,024-token prompt, CrossInfer cut time to first token by **43.9%** and time per subsequent token by **6.6%**.
+**Qwen3.5-4B vs. llama.cpp Vulkan** · Both engines ran on the same PC using its integrated Radeon 8060S GPU. With a 1,024-token prompt, CrossInfer cut time to first token by **43.9%** and time per subsequent token by **6.6%**.
 
 | Prompt | CrossInfer first token | llama.cpp first token | CrossInfer decode | llama.cpp decode |
 | ---: | ---: | ---: | ---: | ---: |
@@ -149,7 +149,7 @@ flowchart TB
 | Shared prompt reuse | Inkling-2-Mini with `--sdep-cache` for trusted clients |
 | Workload reporting | `crossinfer workload --watch` or `GET /v1/workload` |
 
-**AMD development build** · CrossInfer runs Qwen3.5, Gemma 3 and Inkling-2-Mini on the Radeon 8060S. It supports local chat and streaming HTTP responses. The current public download is for Apple Silicon.
+**AMD development build** · CrossInfer runs Qwen3.5, Gemma 3 and Inkling-2-Mini on a Ryzen AI Max+ 388 PC. It supports local chat and streaming HTTP responses. The current public download is for Apple Silicon.
 
 ## 🏆 Results at a Glance
 
@@ -248,7 +248,7 @@ The paper follows video frames from visual encoding through streaming generation
 
 ## 🖥️ Platforms and Models
 
-The table covers the paper experiments. See the [Mac preview](#-progress) for supported models and the [Radeon 8060S results](#amd-radeon-8060s) for AMD development benchmarks.
+The table covers the paper experiments. See the [Mac preview](#-progress) for supported models and the [Ryzen AI Max+ 388 results](#amd-ryzen-ai-max-388) for AMD development benchmarks.
 
 | Device (SoC) | Vision | Language engines | State continuation |
 |---|---|---|---|
