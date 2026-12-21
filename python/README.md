@@ -1,21 +1,26 @@
 # CrossInfer for Apple Silicon
 
-[Project home](../README.md) · [Install](#install) · [Chat](#chat-or-generate-once) · [Serve](#serve-a-local-application) · [Tool calling](#tool-calling) · [Workload](#monitor-work) · [Benchmarks](#mac-studio-benchmarks) · [Mac runtime 0.2.2rc5](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc5)
+[Project home](../README.md) · [Install](#install) · [Chat](#chat-or-generate-once) · [Serve](#serve-a-local-application) · [Tool calling](#tool-calling) · [Workload](#monitor-work) · [Benchmarks](#mac-studio-benchmarks)
 
-CrossInfer brings lightweight inference to Apple Silicon. Run Inkling-2-Mini on the CPU or GPU, and Gemma and Qwen on the GPU. Connect your app to a local [Chat Completions server](#serve-a-local-application), [call a function](#tool-calling) and [monitor accelerator workloads](#monitor-work).
+**[Mac runtime 0.2.2rc6](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc6)** adds tool calling for **Qwen3.5-4B**. Use it with a local OpenAI-compatible client, stream replies and see which accelerator handles the work.
 
-The **2.80 MB** Mac wheel requires **macOS 14 or later** and **arm64 CPython 3.12**. Model weights are separate. You need a compatible CrossInfer model package, such as a Gemma 4 IT, Gemma 3 IT, Qwen3.5 or Inkling-2-Mini package.
-
-[Inkling-2-Mini vs. Splash](#inkling-2-mini) · [Gemma vs. llama.cpp and Ollama](#gemma-4-e4b-it) · [Qwen vs. Ollama](#qwen35-9b) · [Runtime architecture](../README.md#-runtime-architecture)
+| Model | Run on | Chat and streaming | Tool calling |
+| --- | --- | :---: | --- |
+| Inkling-2-Mini | GPU or CPU | ✓ | Yes |
+| Qwen3.5-4B | GPU | ✓ | Yes, with a compatible package |
+| Qwen3.5-0.8B and 9B | GPU | ✓ | No |
+| Gemma 3 4B IT and Gemma 4 E2B / E4B IT | GPU | ✓ | No |
 
 ## Install
 
-Open Terminal in a writable folder. The last two commands check the installation.
+Use **macOS 14 or later** and **arm64 CPython 3.12**. The [3.06 MB wheel](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc6/crossinfer_runtime-0.2.2rc6-cp312-cp312-macosx_14_0_arm64.whl) contains the runtime. Supply your own compatible `.cix` file or `.cimp` directory.
+
+Run these commands in a writable folder. The download URL pins the [SHA-256 checksum](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc6/SHA256SUMS).
 
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install --only-binary=:all: "https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc5/crossinfer_runtime-0.2.2rc5-cp312-cp312-macosx_14_0_arm64.whl#sha256=8354960466c8dfa0903d0ce1a059ecb53743717abf9bde8d4bdec6b7c3caa605"
+python -m pip install --only-binary=:all: "https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc6/crossinfer_runtime-0.2.2rc6-cp312-cp312-macosx_14_0_arm64.whl#sha256=55c2897ee449fcc53ccb07360b306c194c0f33fe85d5f6f8bf9d5977efa2ce4d"
 python -m pip check
 crossinfer --help
 ```
@@ -24,10 +29,10 @@ If pip reports an unsupported wheel, run `python -c 'import platform, sys; print
 
 ## Chat or generate once
 
-Set `MODEL` to your local `.cix` file or `.cimp` directory. For example, to start a conversation, run the following commands and type a question. Use `/reset` for a new conversation and `/quit` to exit.
+Set `MODEL` to your package path. Type a question in the chat, `/reset` for a new conversation or `/quit` to exit.
 
 ```sh
-export MODEL="$HOME/Models/model.cix"
+export MODEL="$HOME/Models/qwen35-4b.cix"
 crossinfer chat --pkg "$MODEL" --temperature 0
 ```
 
@@ -39,14 +44,14 @@ crossinfer generate --pkg "$MODEL" --prompt "Name the capital of France." --max-
 
 ## Serve a local application
 
-Serve one model at a time through an OpenAI-compatible Chat Completions endpoint. Choose **Inkling-2-Mini** for the [tool calling example](#tool-calling) with the published wheel.
+The server exposes one model at a time through the OpenAI-compatible Chat Completions API. The examples use the loopback address so the server stays local to your Mac.
 
 ### Start the server
 
-Set `MODEL` to your package path and leave the server running in the first terminal.
+Use the activated environment from [Install](#install). Set `MODEL` to a Qwen3.5-4B or Inkling-2-Mini package for the [tool example](#tool-calling). Leave the server running in this terminal.
 
 ```sh
-export MODEL="$HOME/Models/inkling2_mini_native.cimp"
+export MODEL="$HOME/Models/qwen35-4b.cix"
 crossinfer serve --pkg "$MODEL" --host 127.0.0.1 --port 8080 --model-id local
 ```
 
@@ -67,19 +72,28 @@ curl -fsS http://127.0.0.1:8080/v1/chat/completions \
 
 Read the reply in `choices[0].message.content`. For **streaming**, add `"stream": true` to the JSON body and use `curl -N` to display server-sent events as they arrive. For another turn, append the assistant's reply and the next user message to `messages`.
 
+### Serve concurrent requests
+
+For simultaneous requests on Inkling, Gemma or Qwen3.5, stop the first server with Control-C and restart it with `--sdep`. Send `"temperature": 0` in each request.
+
+```sh
+crossinfer serve --pkg "$MODEL" --host 127.0.0.1 --port 8080 --model-id local --sdep
+```
+
+Use `--sdep-cache` in place of `--sdep` to reuse shared text prefixes across requests. Enable this only when all clients may share prompt data. [Watch live accelerator activity](#monitor-work) as you send requests.
+
 ## Tool calling
 
-**The model requests a tool call. Your app runs the function and sends back the result.** This example checks an order in a local Python dictionary.
+**Your application runs the function.** The model requests it by name, supplies arguments and uses the result to answer the user. This example reads order status from a local dictionary.
 
-| Model | Chat and streaming in rc5 | Tool calling |
-| --- | :---: | --- |
-| Inkling-2-Mini | ✓ | Available in rc5 |
-| Qwen3.5-4B | ✓ | Development build only |
-| Qwen3.5-0.8B and 9B, Gemma 3 and Gemma 4 | ✓ | Unavailable in rc5 |
+| Model | First request | Package check |
+| --- | --- | --- |
+| Qwen3.5-4B | `reasoning_effort="none"` | Look for `x_crossinfer.tool_calling` in the model entry returned by `GET /v1/models`. |
+| Inkling-2-Mini | `reasoning_effort="low"` | Use the same example below with `"low"` in place of `"none"` on the first request. |
 
 ### Look up an order
 
-Leave the [Inkling-2-Mini server](#start-the-server) running. In a second terminal, open the folder you used for [installation](#install) and install the OpenAI Python client.
+Keep the [server](#start-the-server) running. In another terminal, open the folder you used for [installation](#install) and install the OpenAI Python client.
 
 ```sh
 source .venv/bin/activate
@@ -116,7 +130,7 @@ tools = [{
 
 first = client.chat.completions.create(
     model="local", messages=messages, tools=tools, tool_choice="auto",
-    reasoning_effort="low", temperature=0, max_tokens=512,
+    reasoning_effort="none", temperature=0, max_tokens=512,
 ).choices[0]
 
 if first.finish_reason == "stop":
@@ -144,50 +158,58 @@ else:
     raise RuntimeError(first.finish_reason)
 ```
 
-The script sends the order ID and its status together so the model can tell which order the result describes. A run looks like this.
+The tool returns both the order ID and its status. This Qwen3.5-4B run produced the following output. The final wording can vary.
 
 ```text
 get_order_status {'order_id': 'A123', 'order_status': 'Shipped'}
-Order A123 is **Shipped**.
+Order A123 is currently **Shipped**.
 ```
 
 Try changing the order ID in the question to `B456`. The reply should now report **Processing**.
 
 ### Handle tool responses
 
-- `tool_choice="auto"` lets the model call a function or answer directly. If you get only text, check that you loaded Inkling-2-Mini and kept `reasoning_effort="low"` on the first request.
-- When `finish_reason` is `tool_calls`, keep the assistant message and send one `role="tool"` result per call. Copy its `id` into `tool_call_id`. Validate the function and arguments before running anything.
-- Use `tool_choice="none"` for the final answer. If a request ends with `length`, discard any partial calls and retry with a larger `max_tokens` budget.
+- With `tool_choice="auto"`, the model can call a function or reply directly. With `"none"`, it replies without a new call.
+- For `finish_reason="tool_calls"`, keep the assistant message and validate each function name and its arguments. Send one `role="tool"` message per call. Copy its `id` into `tool_call_id` so each result stays attached to the right request, even if the functions finish out of order.
+- For streaming, collect the completed calls before executing them. If the response ends with `length`, discard the partial turn and retry with a larger `max_tokens` budget.
 
 ## Monitor work
 
-In another terminal, activate the environment and watch the running server. Press Control-C to stop watching.
+With the [concurrent server](#serve-concurrent-requests) running, use another terminal to watch CPU, GPU and Neural Engine activity. Press Control-C to stop watching.
 
 ```sh
 source .venv/bin/activate
 crossinfer workload --port 8080 --watch
 ```
 
-For a single JSON sample, use `crossinfer workload --port 8080 --json` or `curl -sS http://127.0.0.1:8080/v1/workload`.
-
-For concurrent Inkling-2-Mini requests, restart the server with `--sdep` to see accelerator assignments. To reuse shared text, use `--sdep-cache` instead. Enable shared caching only when all clients may share their input text.
-
-For example, if `MODEL` points to an Inkling-2-Mini package, this starts a server for concurrent greedy requests. Stop the earlier server before reusing its port.
-
-```sh
-crossinfer serve --pkg "$MODEL" --host 127.0.0.1 --port 8080 --model-id local --sdep
-```
-
-Keep `crossinfer workload --port 8080 --watch` open in another terminal while clients send requests. Use `--json` to inspect the reported work and timings for each accelerator.
+For a single JSON sample, run `crossinfer workload --port 8080 --json` or `curl -fsS http://127.0.0.1:8080/v1/workload`. For example, `gpu.max_batch` reports the largest group of requests the GPU handled together. A Qwen text workload can run entirely on the GPU.
 
 ## Mac Studio benchmarks
 
-**Apple M4 Max · 40 GPU cores · 64 GB · December 19, 2026**
-The latest tests use the **0.2.2rc5 wheel** for Inkling decoding and HTTP document edits. Earlier results identify the release or development build tested.
+**Apple M4 Max · 40 GPU cores · 64 GB**
 
-## Inkling-2-Mini
+[Eight clients](#eight-concurrent-requests) · [Inkling vs. Splash](#inkling-2-mini) · [Gemma vs. llama.cpp and Ollama](#gemma-4-e4b-it) · [Qwen vs. Ollama](#qwen35-9b) · [Earlier builds](#development-history)
 
-### Single-stream decoding
+### Eight concurrent requests
+
+**Qwen3.5-4B · December 21, 2026.** The public **rc6 wheel** served eight HTTP streams at **291.39 tokens/s** in aggregate, **25.3% above llama.cpp** and **41.0% above Ollama**.
+
+| Server and weights | Total tokens/s ↑ | First text ↓ | All eight complete ↓ |
+| --- | ---: | ---: | ---: |
+| **CrossInfer rc6 · mixed precision** | **291.39** | **239.98 ms** | **878.56 ms** |
+| llama.cpp b13331 · Q4_K_M | 232.61 | 472.20 ms | 1,100.55 ms |
+| Ollama 0.40.24 · Q4_K_M | 206.67 | 525.85 ms | 1,238.70 ms |
+| MLX-LM 0.31.1 · 4-bit | 121.99 | 1,390.68 ms | 2,098.56 ms |
+
+Each server handled the same 24 counting prompts in three groups of eight. Every request used 59 input tokens and returned 32 tokens. Each group followed a warmup. We measured the other servers earlier that day on the same machine and ran the published wheel with `--sdep`. The weight formats differed, and some responses used spaces where others used commas.
+
+Throughput counts all 256 output tokens from the first request to the last completed stream. First text is the median wait across the eight clients. Each column reports the median of three groups. The three rc6 throughput readings were 291.39, 295.33 and 269.49 tokens/s.
+
+The December 16–19 results below use the versions named in each table.
+
+### Inkling-2-Mini
+
+#### Single-stream decoding
 
 **CrossInfer rc5 led Splash 1.8.2 in six of six paired runs.** We alternated launch order and used the same two prompts on both engines. Both used BF16 dense weights, output head and KV cache with speculative decoding off. Each time is the median of three warm runs over the first 32 generation steps after prompt processing.
 
@@ -196,7 +218,7 @@ The latest tests use the **0.2.2rc5 wheel** for Inkling decoding and HTTP docume
 | 512 | **16.63 ms** | 18.71 ms | **11.1%** |
 | 1,024 | **17.02 ms** | 19.37 ms | **12.1%** |
 
-### Revising an Inkling document over HTTP
+#### Revising an Inkling document over HTTP
 
 After a 2,000-token request, we changed the question. CrossInfer reused **1,984 of 1,998 tokens** with `--sdep-cache` enabled. The first edit took **24.9% less time** than in rc4. Repeating the same request took **1.94 ms**.
 
@@ -208,7 +230,7 @@ After a 2,000-token request, we changed the question. CrossInfer reused **1,984 
 
 These are local HTTP round trips for one-token answers on Inkling-2-Mini Native. We compared one rc5 run with the median of two earlier rc4 runs on the same Mac. The requests and replies matched across versions.
 
-### Earlier single-stream results
+#### Earlier single-stream results
 
 In the same two tests, rc4 used **16.89 and 16.97 ms per token** versus 18.88 and 19.66 ms for Splash 1.8.2. The following table covers rc3.
 
@@ -221,7 +243,7 @@ With speculation disabled, rc3 took **12.1% less time per token** after a 512-to
 
 We used the same two prompts on both engines and alternated launch order. Each cell shows the median of three warm runs, each timed over 32 generation steps after prompt processing. These numbers cover ordinary decoding only. They do not establish equal answer quality or compare engines with different draft models.
 
-### Time to first token
+#### Time to first token
 
 CrossInfer led by **3.6–5.9%** across the five lengths from 480 to 672 tokens. At 1,024 tokens the gap narrowed to **5.47 ms**. Splash led by **32.48 ms** at 1,536 and **59.74 ms** at 2,016.
 
@@ -240,7 +262,7 @@ CrossInfer led by **3.6–5.9%** across the five lengths from 480 to 672 tokens.
 
 The table reports median time from a fresh request on a warm engine through the first output token. It excludes model loading and HTTP transport. No prefix was reused. Cancellation and speculative decoding were off.
 
-### Document edits with 0.2.2rc2 and 0.2.2rc3
+#### Document edits with 0.2.2rc2 and 0.2.2rc3
 
 With `--sdep-cache` enabled, CrossInfer reused **1,984 tokens** on the first revision of a 2,000-token document. Time to first token fell from **498.54 ms** in 0.2.2rc2 to **89.55 ms** in 0.2.2rc3. The initial request took 54.64 ms longer. These figures summarize two runs per configuration.
 
@@ -250,7 +272,7 @@ With `--sdep-cache` enabled, CrossInfer reused **1,984 tokens** on the first rev
 | Revised question | 498.54 ms | 89.55 ms | **57.53 ms** |
 | Same revision again | **10.22 ms** | 10.94 ms | 55.50 ms |
 
-## Gemma 4 E4B IT
+### Gemma 4 E4B IT
 
 We measured the time to first visible text over local streaming HTTP. Each entry is the median of six warm requests with rotating server order. The follow-up adds 47 tokens to a 1,087-token history. The edit changes the question about a warehouse directory and removes a shipping log.
 
@@ -263,7 +285,7 @@ We measured the time to first visible text over local streaming HTTP. Each entry
 
 CrossInfer and llama.cpp with `--swa-full` each reused 992 tokens on the edit. With default cache settings, llama.cpp reused one token and Ollama reused none. A dash marks an unmeasured scenario. Generation measures the 63 token intervals after the first text on the 1,024-token request.
 
-## Qwen3.5-9B
+### Qwen3.5-9B
 
 | Server | Package | First text, 1,027 tokens | Generation |
 | --- | --- | ---: | ---: |
@@ -274,7 +296,10 @@ The times are medians over six warm streaming requests. Both servers answered th
 
 ## Development history
 
-These December 16–19 results use earlier **development builds** on the same Mac. The Neural Engine figures describe an experimental build. The tables above identify the Mac wheel used for each test.
+<details>
+<summary>December 16–19 results for earlier development builds</summary>
+
+The Neural Engine figures below describe an experimental build. The preceding tables identify the Mac wheel used for each test.
 
 ### December 19 update
 
@@ -376,3 +401,5 @@ Enabling the Apple Neural Engine alongside the GPU saved **116 ms** on a 1,024-t
 | 2,016 | 2,264.36 ms | **2,094.35 ms** | 7.5% |
 
 We measured prompt processing alone. At each length we ran both settings and then repeated them in reverse order. Each cell is the mean of two runs. The Neural Engine option is experimental. In a separate check with the same text history at each step, the two settings selected the same most likely next token at **124 of 125** positions.
+
+</details>
