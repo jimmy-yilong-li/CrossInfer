@@ -1,8 +1,8 @@
 # CrossInfer for Apple Silicon
 
-[Project home](../README.md) · [Install](#install) · [Serve](#serve-a-local-application) · [Workload](#monitor-work) · [Benchmarks](#mac-studio-benchmarks) · [Mac runtime 0.2.2rc5](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc5)
+[Project home](../README.md) · [Install](#install) · [Chat](#chat-or-generate-once) · [Serve](#serve-a-local-application) · [Tool calling](#tool-calling) · [Workload](#monitor-work) · [Benchmarks](#mac-studio-benchmarks) · [Mac runtime 0.2.2rc5](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc5)
 
-CrossInfer brings lightweight inference to Apple Silicon. Run Inkling-2-Mini on the CPU or GPU, and Gemma and Qwen on the GPU. [Monitor accelerator workloads](#monitor-work) from the terminal or over HTTP.
+CrossInfer brings lightweight inference to Apple Silicon. Run Inkling-2-Mini on the CPU or GPU, and Gemma and Qwen on the GPU. Connect your app to a local [Chat Completions server](#serve-a-local-application), [call a function](#tool-calling) and [monitor accelerator workloads](#monitor-work).
 
 The **2.80 MB** Mac wheel requires **macOS 14 or later** and **arm64 CPython 3.12**. Model weights are separate. You need a compatible CrossInfer model package, such as a Gemma 4 IT, Gemma 3 IT, Qwen3.5 or Inkling-2-Mini package.
 
@@ -39,23 +39,129 @@ crossinfer generate --pkg "$MODEL" --prompt "Name the capital of France." --max-
 
 ## Serve a local application
 
-Start the server in the same Terminal window. Leave it running while you make requests.
+Serve one model at a time through an OpenAI-compatible Chat Completions endpoint. Choose **Inkling-2-Mini** for the [tool calling example](#tool-calling) with the published wheel.
+
+### Start the server
+
+Set `MODEL` to your package path and leave the server running in the first terminal.
 
 ```sh
+export MODEL="$HOME/Models/inkling2_mini_native.cimp"
 crossinfer serve --pkg "$MODEL" --host 127.0.0.1 --port 8080 --model-id local
 ```
 
-In a second window, send a chat request. Set `"stream": true` in the request body to receive updates as the reply is generated.
+Open a second terminal and check the server. The model list should include `local`, the name you set with `--model-id`.
 
 ```sh
-curl -sS http://127.0.0.1:8080/v1/chat/completions \
+curl -fsS http://127.0.0.1:8080/health
+curl -fsS http://127.0.0.1:8080/v1/models
+```
+
+### Send a message
+
+```sh
+curl -fsS http://127.0.0.1:8080/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{"model":"local","messages":[{"role":"user","content":"Name the capital of France."}],"temperature":0,"max_tokens":64}'
 ```
 
+Read the reply in `choices[0].message.content`. For **streaming**, add `"stream": true` to the JSON body and use `curl -N` to display server-sent events as they arrive. For another turn, append the assistant's reply and the next user message to `messages`.
+
+## Tool calling
+
+**The model requests a tool call. Your app runs the function and sends back the result.** This example checks an order in a local Python dictionary.
+
+| Model | Chat and streaming in rc5 | Tool calling |
+| --- | :---: | --- |
+| Inkling-2-Mini | ✓ | Available in rc5 |
+| Qwen3.5-4B | ✓ | Development build only |
+| Qwen3.5-0.8B and 9B, Gemma 3 and Gemma 4 | ✓ | Unavailable in rc5 |
+
+### Look up an order
+
+Leave the [Inkling-2-Mini server](#start-the-server) running. In a second terminal, open the folder you used for [installation](#install) and install the OpenAI Python client.
+
+```sh
+source .venv/bin/activate
+python -m pip install openai
+```
+
+Save the example as `order.py` and run `python order.py`. Both requests go to your Mac. The client uses `local` as a placeholder key.
+
+```python
+import json
+from openai import OpenAI
+
+client = OpenAI(base_url="http://127.0.0.1:8080/v1", api_key="local")
+
+def get_order_status(order_id):
+    orders = {"A123": "Shipped", "B456": "Processing"}
+    if order_id not in orders:
+        raise ValueError("Unknown order")
+    return {"order_id": order_id, "order_status": orders[order_id]}
+
+messages = [{"role": "user", "content": "Use the get_order_status tool to check order A123."}]
+tools = [{
+    "type": "function",
+    "function": {
+        "name": "get_order_status",
+        "description": "Look up the current status of an order by ID.",
+        "parameters": {
+            "type": "object",
+            "properties": {"order_id": {"type": "string"}},
+            "required": ["order_id"],
+        },
+    },
+}]
+
+first = client.chat.completions.create(
+    model="local", messages=messages, tools=tools, tool_choice="auto",
+    reasoning_effort="low", temperature=0, max_tokens=512,
+).choices[0]
+
+if first.finish_reason == "stop":
+    print(first.message.content)
+elif first.finish_reason == "tool_calls" and first.message.tool_calls:
+    messages.append(first.message)
+    for call in first.message.tool_calls:
+        if call.function.name != "get_order_status":
+            raise ValueError("Unknown tool")
+        args = json.loads(call.function.arguments)
+        result = get_order_status(**args)
+        print(call.function.name, result)
+        messages.append({
+            "role": "tool",
+            "tool_call_id": call.id,
+            "content": json.dumps(result),
+        })
+
+    answer = client.chat.completions.create(
+        model="local", messages=messages, tool_choice="none",
+        temperature=0, max_tokens=128,
+    )
+    print(answer.choices[0].message.content)
+else:
+    raise RuntimeError(first.finish_reason)
+```
+
+The script sends the order ID and its status together so the model can tell which order the result describes. A run looks like this.
+
+```text
+get_order_status {'order_id': 'A123', 'order_status': 'Shipped'}
+Order A123 is **Shipped**.
+```
+
+Try changing the order ID in the question to `B456`. The reply should now report **Processing**.
+
+### Handle tool responses
+
+- `tool_choice="auto"` lets the model call a function or answer directly. If you get only text, check that you loaded Inkling-2-Mini and kept `reasoning_effort="low"` on the first request.
+- When `finish_reason` is `tool_calls`, keep the assistant message and send one `role="tool"` result per call. Copy its `id` into `tool_call_id`. Validate the function and arguments before running anything.
+- Use `tool_choice="none"` for the final answer. If a request ends with `length`, discard any partial calls and retry with a larger `max_tokens` budget.
+
 ## Monitor work
 
-From the same folder in the second window, activate the environment and watch the running server. Press Control-C to stop watching.
+In another terminal, activate the environment and watch the running server. Press Control-C to stop watching.
 
 ```sh
 source .venv/bin/activate

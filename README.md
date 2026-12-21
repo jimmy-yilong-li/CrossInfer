@@ -68,6 +68,7 @@
 
 ## 🔥 News
 
+- **[2026-12-20]** 🛠️ **End-to-end serving and tool calling on Mac.** Stream replies from Inkling, Gemma and Qwen through the OpenAI-compatible [Chat Completions API](python/README.md#serve-a-local-application). With Inkling-2-Mini, your app can [run a local function](python/README.md#tool-calling) and return the result for the model’s final answer.
 - **[2026-12-19]** 🚀 [CrossInfer 0.2.2rc5 for Apple Silicon](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc5) ships in a **2.80 MB wheel**. On M4 Max, a one-token reply after editing a 2,000-token Inkling-2-Mini prompt took **24.9% less time** than in rc4 (**92.37 → 69.39 ms**). [Install](#-quick-start) · [Highlights](#highlights)
 - **[2026-12-19]** [AMD Ryzen AI Max+ 388](#amd-ryzen-ai-max-388) · With a 1,024-token prompt, Qwen3.5-4B produced its first token in **409 ms** on CrossInfer vs. **729 ms** on llama.cpp Vulkan.
 - **[2026-12-19]** [Mac runtime 0.2.2rc4](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc4) reduced the download size by **10.9%** compared with rc3.
@@ -181,6 +182,7 @@ flowchart TB
 | Available on Mac | Coverage |
 | --- | --- |
 | Local chat, generation and HTTP streaming | Inkling-2-Mini, Gemma 3 4B IT, Gemma 4 E2B / E4B IT and Qwen3.5 0.8B / 4B / 9B |
+| [Tool calling](python/README.md#tool-calling) | Inkling-2-Mini in the Mac wheel · Qwen3.5-4B in the development build |
 | Concurrent serving | Inkling-2-Mini with `--sdep` for greedy requests |
 | Shared prompt reuse | Inkling-2-Mini with `--sdep-cache` for trusted clients |
 | Workload reporting | `crossinfer workload --watch` or `GET /v1/workload` |
@@ -308,7 +310,7 @@ export MODEL="$HOME/Models/model.cix"
 crossinfer chat --pkg "$MODEL" --temperature 0
 ```
 
-[Chat examples, HTTP serving and live workload monitoring](python/README.md#chat-or-generate-once)
+[Chat](python/README.md#chat-or-generate-once) · [Serve](python/README.md#serve-a-local-application) · [Tool calling](python/README.md#tool-calling) · [Monitor workloads](python/README.md#monitor-work)
 
 ## 📦 What's Inside
 
