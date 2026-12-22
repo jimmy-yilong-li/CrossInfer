@@ -19,6 +19,7 @@
   <a href="https://arxiv.org/abs/2610.35309"><img src="https://img.shields.io/badge/arXiv-2610.35309-b31b1b.svg" alt="arXiv"></a>
   <a href="https://arxiv.org/pdf/2610.35309"><img src="https://img.shields.io/badge/Paper-PDF-blue.svg" alt="Paper PDF"></a>
   <a href="#-quick-start"><img src="https://img.shields.io/badge/Mac_runtime-0.2.2rc6-007D77" alt="Mac runtime 0.2.2rc6"></a>
+  <a href="AMD/README.md"><img src="https://img.shields.io/badge/AMD_Linux-0.1.0rc1-B31B1B" alt="AMD Linux 0.1.0rc1"></a>
   <a href="#-citation"><img src="https://img.shields.io/badge/Cite-BibTeX-green.svg" alt="BibTeX"></a>
 </p>
 
@@ -40,8 +41,10 @@
 
 <p align="center">
   <a href="#-news">News</a> ·
-  <a href="#-quick-start"><strong>Install on Mac</strong></a> ·
-  <a href="python/README.md">Mac guide</a> ·
+  <a href="#-quick-start"><strong>Quick Start</strong></a> ·
+  <a href="python/README.md">Mac</a> ·
+  <a href="AMD/README.md">AMD Linux</a> ·
+  <a href="#crossinfer-desktop">Desktop preview</a> ·
   <a href="#highlights">Highlights</a> ·
   <a href="#-results-at-a-glance">Paper results</a> ·
   <a href="#%EF%B8%8F-platforms-and-models">Platforms</a>
@@ -49,6 +52,7 @@
 
 ## 🔥 News
 
+- **[2026-12-21]** [CrossInfer for AMD Ryzen AI · 0.1.0rc1](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/amd-v0.1.0rc1) brings local text chat to Python on Linux. The **2.49 MB wheel** includes the runtime and Python library for the Radeon 8060S. [Install](AMD/README.md#install) · [See the desktop preview](#crossinfer-desktop)
 - **[2026-12-21]** 🛠️ **In development for Mac · One tool call at a time.** With `parallel_tool_calls` disabled, Qwen3.5-4B can request a lookup, take your app’s result and then request the next lookup. We verified this with both regular and streamed replies.
 - **[2026-12-21]** 🚀 [Mac runtime 0.2.2rc6](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc6) adds **Qwen3.5-4B tool calling** for regular and streamed replies. On M4 Max, **eight concurrent requests** reached **291.39 tokens/s** in aggregate. [Install](#-quick-start) · [Try a tool](python/README.md#tool-calling) · [Compare servers](#qwen35-4b-on-apple-silicon)
 - **[2026-12-19]** [AMD Ryzen AI Max+ 388](#amd-ryzen-ai-max-388) · With a 1,024-token prompt, Qwen3.5-4B produced its first token in **409 ms** on CrossInfer vs. **729 ms** on llama.cpp Vulkan.
@@ -89,6 +93,10 @@ crossinfer serve --pkg "$MODEL" --host 127.0.0.1 --port 8080 --model-id local --
 
 [Send a message](python/README.md#send-a-message) · [Call a tool](python/README.md#tool-calling) · [Monitor workloads](python/README.md#monitor-work) · [Runtime architecture](#-runtime-architecture)
 
+**AMD Ryzen AI Max+ 388 · Linux 0.1.0rc1** · [Release](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/amd-v0.1.0rc1) · [Installation guide](AMD/README.md#install) · [Python example](AMD/README.md#ask-a-question)
+
+Use CPython 3.12 on x86-64 Linux with ROCm 7 and a compatible local `.cix` model. After installing the wheel, import `Model` from `crossinfer_amd` to chat directly from Python.
+
 ## 📈 Progress
 
 | Mac runtime 0.2.2rc6 | Supported models and features |
@@ -99,7 +107,7 @@ crossinfer serve --pkg "$MODEL" --host 127.0.0.1 --port 8080 --model-id local --
 | Shared prompt reuse | `--sdep-cache` for requests from trusted clients |
 | Workload reporting | `crossinfer workload --watch` or `GET /v1/workload` |
 
-**AMD development build** · CrossInfer runs Qwen3.5, Gemma 3 and Inkling-2-Mini on a Ryzen AI Max+ 388 PC. It supports local chat and streaming HTTP responses. The current public download is for Apple Silicon.
+**AMD Ryzen AI** · The [Python preview](AMD/README.md) returns complete text replies. The development build also supports streaming HTTP responses and runs Qwen3.5, Gemma 3 and Inkling-2-Mini on the Ryzen AI Max+ 388.
 
 ## Highlights
 
@@ -195,6 +203,14 @@ In a separate Mac Studio HTTP test with **CrossInfer 0.2.2rc2**, Gemma 4 E4B IT 
 | 2,304 | 941.6 ms | 1,652.6 ms | 15.24 ms/token | 15.86 ms/token |
 
 Medians of four warm runs per engine on the same prompts, with 129 output tokens and top-k 32 sampling at temperature 0.6. CrossInfer used the AMD development build with HIP and compact weights. llama.cpp used Vulkan and Q4_K_M. The outputs differed.
+
+### CrossInfer Desktop
+
+Select a local model, start a conversation and see which accelerators are active. This preview shows **Qwen3.5-0.8B on a Radeon 8060S**. The desktop app is still in development and is separate from the [AMD Python download](AMD/README.md).
+
+<p align="center">
+  <a href="AMD/desktop.png"><img src="AMD/desktop.png" width="900" alt="CrossInfer Desktop showing the model library, a Qwen chat and live CPU, GPU and NPU activity on AMD Ryzen AI"></a>
+</p>
 
 ## 🧩 Runtime Architecture
 
@@ -312,7 +328,7 @@ The paper follows video frames from visual encoding through streaming generation
 
 ## 🖥️ Platforms and Models
 
-The table covers the paper experiments. See the [Mac runtime](#-progress) for supported models and the [Ryzen AI Max+ 388 results](#amd-ryzen-ai-max-388) for AMD development benchmarks.
+The table covers the paper experiments. See the [Mac guide](python/README.md) and [AMD Linux guide](AMD/README.md) for current downloads, and the [Ryzen AI Max+ 388 results](#amd-ryzen-ai-max-388) for AMD development benchmarks.
 
 | Device (SoC) | Vision | Language engines | State continuation |
 |---|---|---|---|
@@ -331,6 +347,7 @@ The table covers the paper experiments. See the [Mac runtime](#-progress) for su
 
 ## 📦 What's Inside
 
+- [AMD Linux guide](AMD/README.md) with the Python download, a chat example and a desktop preview.
 - [Mac installation and user guide](python/README.md) with chat, HTTP streaming, workload monitoring and benchmark tables.
 - [Mac runtime release](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc6) for arm64 CPython 3.12. Bring your own compatible model package.
 - [Paper](https://arxiv.org/abs/2610.35309) and [multimodal results](#-results-at-a-glance) on Apple, Rockchip and Qualcomm devices.
