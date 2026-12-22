@@ -52,6 +52,7 @@
 
 ## 🔥 News
 
+- **[2026-12-22]** 🚀 **Mac research build 0.2.2rc7.** On M4 Max, [Qwen3.5-9B](#qwen35-9b-vs-llamacpp-and-mlx) returned its first text **15.8% sooner than llama.cpp** and **21.6% sooner than MLX**. [Nanbeige4.3-3B](#nanbeige43-3b-on-apple-silicon) reached **266.3 tokens/s** across eight clients sharing a cached prompt.
 - **[2026-12-21]** [CrossInfer for AMD Ryzen AI · 0.1.0rc1](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/amd-v0.1.0rc1) brings local text chat to Python on Linux. The **2.49 MB wheel** includes the runtime and Python library for the Radeon 8060S. [Install](AMD/README.md#install) · [See the desktop preview](#crossinfer-desktop)
 - **[2026-12-21]** 🛠️ **In development for Mac · One tool call at a time.** With `parallel_tool_calls` disabled, Qwen3.5-4B can request a lookup, take your app’s result and then request the next lookup. We verified this with both regular and streamed replies.
 - **[2026-12-21]** 🚀 [Mac runtime 0.2.2rc6](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc6) adds **Qwen3.5-4B tool calling** for regular and streamed replies. On M4 Max, **eight concurrent requests** reached **291.39 tokens/s** in aggregate. [Install](#-quick-start) · [Try a tool](python/README.md#tool-calling) · [Compare servers](#qwen35-4b-on-apple-silicon)
@@ -99,6 +100,8 @@ Use CPython 3.12 on x86-64 Linux with ROCm 7 and a compatible local `.cix` model
 
 ## 📈 Progress
 
+**Mac research build · 0.2.2rc7** adds Nanbeige4.3-3B for local chat, streaming and tool calls. Applications can validate tool requests before generation. The [public Mac download](#-quick-start) is 0.2.2rc6.
+
 | Mac runtime 0.2.2rc6 | Supported models and features |
 | --- | --- |
 | Local chat, generation and HTTP streaming | Inkling-2-Mini, Gemma 3 4B IT, Gemma 4 E2B / E4B IT and Qwen3.5 0.8B / 4B / 9B |
@@ -110,6 +113,38 @@ Use CPython 3.12 on x86-64 Linux with ROCm 7 and a compatible local `.cix` model
 **AMD Ryzen AI** · The [Python preview](AMD/README.md) returns complete text replies. The development build also supports streaming HTTP responses and runs Qwen3.5, Gemma 3 and Inkling-2-Mini on the Ryzen AI Max+ 388.
 
 ## Highlights
+
+### Qwen3.5-9B vs. llama.cpp and MLX
+
+**Single request · Mac Studio M4 Max · 1,027 input tokens · 64 output tokens**
+
+CrossInfer finished the full reply **13.8% sooner than llama.cpp** and **11.6% sooner than MLX**. MLX generated tokens fastest once the first text arrived.
+
+| Local HTTP server | First text ↓ | Generation ↑ | Total time ↓ |
+| --- | ---: | ---: | ---: |
+| **CrossInfer 0.2.2rc7** | **1,129.85 ms** | 80.36 tok/s | **1,914.15 ms** |
+| llama.cpp b13331 | 1,341.75 ms | 71.70 tok/s | 2,220.28 ms |
+| MLX LM 0.31.1 | 1,441.12 ms | **87.70 tok/s** | 2,165.93 ms |
+
+We measured llama.cpp and MLX on December 19 and the rc7 wheel on December 22. The table reports medians over the same six uncached counting prompts on the same Mac. All three servers returned identical text using different 4-bit formats. Generation rates reflect the text received by the client.
+
+<details>
+<summary>Earlier CrossInfer result</summary>
+
+The December 19 development build returned first text in 1,232.82 ms, generated 79.05 tokens/s and completed the request in 2,031.17 ms.
+
+</details>
+
+### Nanbeige4.3-3B on Apple Silicon
+
+**Eight concurrent requests · Mac Studio M4 Max · 2,048 cached input tokens · 64 output tokens per client**
+
+| Weight file | Aggregate throughput ↑ | All eight complete ↓ |
+| --- | ---: | ---: |
+| 2.71 GiB | **266.3 tokens/s** | **1.92 s** |
+| 4.48 GiB | 248.4 tokens/s | 2.06 s |
+
+We timed three groups of eight clients per weight file after the rc7 server cached the counting prompt. The table shows medians. All 24 replies matched within each group of tests, though the two weight files produced different text.
 
 ### Qwen3.5-4B on Apple Silicon
 
@@ -167,18 +202,6 @@ In the earlier **rc4** first-token test, CrossInfer led in 34/34 pairs through 1
 
 With `--sdep-cache`, CrossInfer reused **1,984 of 1,998 tokens** when the question changed. The rc5 server returned a one-token answer in **69.39 ms**. Repeating the revised request took **1.94 ms**. [See the HTTP comparison with rc4](python/README.md#revising-an-inkling-document-over-http).
 
-### Qwen3.5-9B vs. llama.cpp and MLX
-
-On the same Mac Studio, **CrossInfer had the lowest median time to first text and to completion**. MLX had the highest generation rate.
-
-| Local HTTP server | First text | Generation | Total time |
-| --- | ---: | ---: | ---: |
-| CrossInfer · December 19 development build | **1,232.82 ms** | 79.05 tok/s | **2,031.17 ms** |
-| llama.cpp b13331 | 1,341.75 ms | 71.70 tok/s | 2,220.28 ms |
-| MLX LM 0.31.1 | 1,441.12 ms | **87.70 tok/s** | 2,165.93 ms |
-
-Medians cover six uncached 1,027-token counting prompts per server. All three returned identical text using different 4-bit formats. Generation rates reflect the text received by the client.
-
 ### Gemma and Qwen vs. llama.cpp and Ollama
 
 In a separate Mac Studio HTTP test with **CrossInfer 0.2.2rc2**, Gemma 4 E4B IT returned the first text after an edit in **40.85 ms**. Both CrossInfer and llama.cpp with `--swa-full` reused 992 of 1,014 tokens. With default cache settings, llama.cpp reused one token and Ollama reused none.
@@ -214,7 +237,7 @@ Select a local model, start a conversation and see which accelerators are active
 
 ## 🧩 Runtime Architecture
 
-**Mac runtime 0.2.2rc6** runs all four model families on the GPU. Inkling-2-Mini can also run on the CPU. The [paper system](#paper-system) shows how vision and language engines share a live stream.
+On Apple Silicon, Inkling-2-Mini can continue a reply on the CPU or GPU using the same context. The [paper system](#paper-system) shows how vision and language engines share a live stream.
 
 ```mermaid
 flowchart TB
@@ -224,8 +247,9 @@ flowchart TB
     server -->|"Concurrent requests"| sdep["SDEP"]
     sdep --> runtime
     model["Local model package"] --> runtime["CrossInfer for Apple Silicon"]
-    runtime --> gpu["GPU · Inkling, Gemma 3, Gemma 4, Qwen3.5"]
-    runtime --> cpu["CPU · Inkling-2-Mini"]
+    runtime --> gpu["GPU<br/>Inkling · Gemma 3 · Gemma 4 · Qwen3.5<br/>Nanbeige4.3-3B in rc7"]
+    runtime --> cpu["CPU<br/>Inkling-2-Mini"]
+    cpu <-->|"Shared context for Inkling"| gpu
     server -.-> monitor["Live workload · /v1/workload"]
 ```
 
