@@ -22,7 +22,7 @@
     <img src="assets/uw-madison.svg" height="52" align="center" alt="University of Wisconsin–Madison">
   </picture></a>
   &emsp;&ensp;
-  A&nbsp;<a href="https://jimmy-yilong-li.github.io/NoBlackBoxes/"><strong>NoBlackBoxes</strong></a>&nbsp;Project&nbsp;<a href="https://jimmy-yilong-li.github.io/NoBlackBoxes/#crossinfer"><img src="assets/crossinfer.svg" width="40" align="center" alt="CrossInfer"></a>
+  A&nbsp;<a href="https://jimmy-yilong-li.github.io/NoBlackBoxes/"><strong>NoBlackBoxes</strong></a>&nbsp;Project&nbsp;<a href="https://jimmy-yilong-li.github.io/NoBlackBoxes/"><img src="https://jimmy-yilong-li.github.io/NoBlackBoxes/assets/open-cube.svg" width="40" align="center" alt="NoBlackBoxes"></a>
 </p>
 
 <p align="center">
