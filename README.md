@@ -1,4 +1,4 @@
-<h1 align="center">Shared Context, Separate Engines:<br>Stateful Streaming Inference for Multimodal LLMs on Edge SoCs</h1>
+<h1 align="center">Shared Context, Separate Engines: Stateful Streaming Inference for Multimodal LLMs on Edge SoCs</h1>
 
 <p align="center">
   Yilong&nbsp;Li<sup>1</sup>,
@@ -13,6 +13,16 @@
   <sup>1</sup>University&nbsp;of&nbsp;Wisconsin–Madison &nbsp;&nbsp;
   <sup>2</sup>Meta &nbsp;&nbsp;
   <sup>3</sup>Carnegie&nbsp;Mellon&nbsp;University
+</p>
+
+<p align="center">
+  <a href="https://www.wisc.edu/"><picture>
+    <source media="(max-width: 600px)" srcset="assets/uw-crest.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/uw-madison-dark.svg">
+    <img src="assets/uw-madison.svg" height="52" align="center" alt="University of Wisconsin–Madison">
+  </picture></a>
+  &emsp;&ensp;
+  A&nbsp;<a href="https://jimmy-yilong-li.github.io/NoBlackBoxes/"><strong>NoBlackBoxes</strong></a>&nbsp;Project&nbsp;<a href="https://jimmy-yilong-li.github.io/NoBlackBoxes/#crossinfer"><img src="assets/crossinfer.svg" width="40" align="center" alt="CrossInfer"></a>
 </p>
 
 <p align="center">
