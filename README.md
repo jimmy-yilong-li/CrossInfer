@@ -1,42 +1,13 @@
-<h1 align="center">Shared Context, Separate Engines: Stateful Streaming Inference for Multimodal LLMs on Edge SoCs</h1>
+<h1 align="center">CrossInfer</h1>
 
 <p align="center">
-  Yilong&nbsp;Li<sup>1</sup>,
-  Chengpo&nbsp;Yan<sup>1</sup>,
-  Yijing&nbsp;Zeng<sup>2</sup>,
-  Hanlei&nbsp;Wu<sup>3</sup>,
-  Mingjun&nbsp;Song<sup>1</sup>,
-  Suman&nbsp;Banerjee<sup>1</sup>
+  <strong>A lightweight runtime for efficient inference across CPUs, GPUs and NPUs</strong><br>
+  The GPU can take the next video frame while the CPU continues an answer from the same stream.
 </p>
 
 <p align="center">
-  <sup>1</sup>University&nbsp;of&nbsp;Wisconsin–Madison &nbsp;&nbsp;
-  <sup>2</sup>Meta &nbsp;&nbsp;
-  <sup>3</sup>Carnegie&nbsp;Mellon&nbsp;University
-</p>
-
-<p align="center">
-  <a href="https://www.wisc.edu/"><picture>
-    <source media="(max-width: 600px)" srcset="assets/uw-crest.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="assets/uw-madison-dark.svg">
-    <img src="assets/uw-madison.svg" height="52" align="center" alt="University of Wisconsin–Madison">
-  </picture></a>
-  &emsp;&ensp;
-  A&nbsp;<a href="https://jimmy-yilong-li.github.io/NoBlackBoxes/"><strong>NoBlackBoxes</strong></a>&nbsp;Project&nbsp;<a href="https://jimmy-yilong-li.github.io/NoBlackBoxes/"><img src="https://jimmy-yilong-li.github.io/NoBlackBoxes/assets/open-cube.svg" width="40" align="center" alt="NoBlackBoxes"></a>
-</p>
-
-<p align="center">
-  <a href="https://arxiv.org/abs/2610.35309"><img src="https://img.shields.io/badge/arXiv-2610.35309-b31b1b.svg" alt="arXiv"></a>
-  <a href="https://arxiv.org/pdf/2610.35309"><img src="https://img.shields.io/badge/Paper-PDF-blue.svg" alt="Paper PDF"></a>
   <a href="https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc13/crossinfer_runtime-0.2.2rc13-cp312-cp312-macosx_14_0_arm64.whl"><img src="https://img.shields.io/badge/Download_Mac_wheel-0.2.2rc13-007D77" alt="Download Mac wheel 0.2.2rc13"></a>
   <a href="AMD/README.md"><img src="https://img.shields.io/badge/AMD_Linux-0.1.0rc1-B31B1B" alt="AMD Linux 0.1.0rc1"></a>
-  <a href="#-citation"><img src="https://img.shields.io/badge/Cite-BibTeX-green.svg" alt="BibTeX"></a>
-</p>
-
-<p align="center">
-  <strong>CrossInfer</strong> is a lightweight runtime for efficient inference across CPUs, GPUs and NPUs.<br>
-  The GPU can take the next video frame while the CPU continues an answer from the same stream.<br>
-  <em>The paper is under review. We continue to maintain the project and improve the runtime.</em>
 </p>
 
 <p align="center">
@@ -47,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/hero.png" width="100%" alt="CrossInfer: 4.1x faster tail first token, every first token under one second, 4.6x faster first token, 2.48x higher throughput">
+  <a href="#-results-at-a-glance"><img src="assets/comparison.png" width="100%" alt="On M4 Max, p95 time to first token fell from 3.56 s to 0.86 s. On RK3588, context reuse reduced time to first token from 1,482 ms to 319 ms. See results for baselines."></a>
 </p>
 
 <p align="center">
@@ -57,7 +28,7 @@
   <a href="AMD/README.md">AMD Linux</a> ·
   <a href="#crossinfer-desktop">Desktop preview</a> ·
   <a href="#highlights">Highlights</a> ·
-  <a href="#-results-at-a-glance">Paper results</a> ·
+  <a href="#-results-at-a-glance">Video benchmarks</a> ·
   <a href="#%EF%B8%8F-platforms-and-models">Platforms</a>
 </p>
 
@@ -81,7 +52,6 @@
 - **[2026-12-07]** CrossInfer added CIX package support for Inkling-2-Mini and SDEP v3 live batching for concurrent answers.
 - **[2026-11-29]** The Apple Silicon development build ran the 26.4B Inkling-2-Mini model on a 64 GB M4 Max, generating about **50 tokens/s** for one answer after a 32,768-token prefix.
 - **[2026-10]** ⚡ **Sub-second first tokens on live video.** On Apple M4 Max, SDEP cut p95 time to first token from **3.56 s to 0.86 s** versus GPU-only execution with context reuse on the same Qwen2.5-VL-3B stream.
-- **[2026-10]** 📄 We posted the [preprint on arXiv](https://arxiv.org/abs/2610.35309).
 
 </details>
 
@@ -253,7 +223,7 @@ Select a local model, start a conversation and see which accelerators are active
 
 ## 🧩 Runtime Architecture
 
-On Apple Silicon, Inkling-2-Mini can continue a reply on the CPU or GPU using the same context. The [paper system](#paper-system) shows how vision and language engines share a live stream.
+On Apple Silicon, Inkling-2-Mini can continue a reply on the CPU or GPU using the same context. The [video pipeline](#video-pipeline) shows how vision and language engines share a live stream.
 
 ```mermaid
 flowchart TB
@@ -273,11 +243,7 @@ flowchart TB
 
 ## 🏆 Results at a Glance
 
-[Why CrossInfer](#-why-crossinfer) · [How it works](#%EF%B8%8F-how-crossinfer-works) · [More paper results](#-more-results)
-
-<p align="center">
-  <img src="assets/comparison.png" width="100%" alt="Paper results for live video, context handoff and throughput. Each baseline is listed below.">
-</p>
+[Why CrossInfer](#-why-crossinfer) · [How it works](#%EF%B8%8F-how-crossinfer-works) · [More results](#-more-results)
 
 - ⚡ **4.1× faster p95 time to first token** than GPU-only execution with context reuse. Every query on the 32-frame M4 Max video stream received its first token within one second.
 - 🚀 **4.6× faster first token** for CPU answers on RK3588. Continuing from GPU context took 319 ms, compared with 1,482 ms to recompute the prefix.
@@ -285,7 +251,7 @@ flowchart TB
 - 🎯 **72.7% less time to complete a query** on RK3588 with a short queue. Waiting for CPU context reuse beat sending the query to the idle GPU.
 - 🔀 **Up to 52% higher throughput** than GPU-only execution across 2–16 streams on RK3588. With four FastVLM-0.5B requests the gain over the best single engine was **37.2%**.
 - 🧠 On Qwen3.5 0.8B–9B with 32-token answers, throughput rose **up to 72.4%** over the same pipeline with overlap disabled.
-- On Qwen3.6-27B with 128-token answers, SDEP raised throughput from **0.15268 to 0.17946 requests/s** and cut mean time to first token from **24.03 s to 18.55 s**. The [paper](https://arxiv.org/abs/2610.35309) compared SDEP with **Full Metal**, which ran both vision and language on the M4 Max GPU. Both modes reused context across eight video frames and eight queued queries.
+- On Qwen3.6-27B with 128-token answers, SDEP raised throughput from **0.15268 to 0.17946 requests/s** and cut mean time to first token from **24.03 s to 18.55 s**. The **Full Metal** baseline ran both vision and language on the M4 Max GPU. Both modes reused context across eight video frames and eight queued queries.
 - 🥊 CrossInfer delivered **29.6% more throughput than GPU-only MLX** on 64-frame video and **up to 23% more than GPU-only MLX** on FastVLM-1.5B. On a single Qwen2.5-VL-3B request it used **23.6% less energy than llama.cpp**.
 - ✅ **Exact outputs:** every answer matches its serial reference, token for token
 
@@ -295,22 +261,14 @@ Edge SoCs pack CPUs, GPUs and NPUs, yet today's multimodal LLM runtimes generate
 
 **CrossInfer breaks that chain.** It separates a stream's history from engine-specific KV state, so any engine can pick up a query, before or after prefill, while the stream keeps flowing. **State-Driven Execution Planning (SDEP)** then decides, live, which engine ingests, which prefills and which decodes.
 
-<details>
-<summary><b>📝 Abstract</b></summary>
-<br>
-
-Edge SoCs combine CPUs, GPUs, and NPUs, yet runtimes for multimodal large language models (MLLMs) keep generation on one engine and leave others idle. Streaming workloads allow ingestion and answering to overlap, but backend-local KV state binds queries to the engine that built their history. Stage performance and co-running interference vary, so no single placement wins across SoCs and workloads. CrossInfer separates logical history from engine-specific KV state so any language engine can continue a stream. Stateful Streaming Generation overlaps ingestion and answering, while Concurrent Sequence Generation serves ready queries in parallel. Phase-level state continuation lets one engine prefill a query and another decode the answer, freeing the first to resume ingestion. State-Driven Execution Planning (SDEP) chooses paths by predicted completion time and sets each engine's share of queries using arrival rates and measured service times. Across M4 Max, RK3588, and QCS6490, CrossInfer beats the strongest single-engine baselines, even when they reuse context. On M4 Max, SDEP cuts live-stream p95 time to first token by 76%, with every first token within one second, and raises throughput under backlog by up to 35%. On two RK3588 streams, SDEP delivers 19.6% higher request throughput than the best single engine and 27.2% more than parallel engines without shared state. Stateful Streaming Generation reaches up to 2.48× serial throughput on the same engines. Every answer matches its serial reference.
-
-</details>
-
 ## ⚙️ How CrossInfer Works
 
-### Paper system
+### Video pipeline
 
-The paper follows video frames from visual encoding through streaming generation. For the installed Mac preview and its HTTP service, see [Runtime Architecture](#-runtime-architecture).
+While one engine encodes incoming video frames, another can answer questions about earlier frames. For the installed Mac preview and its HTTP service, see [Runtime Architecture](#-runtime-architecture).
 
 <p align="center">
-  <img src="assets/overview.png" width="100%" alt="Paper system for video workloads with visual encoding, shared context and CPU and GPU generation">
+  <img src="assets/overview.png" width="100%" alt="Video frames flow from visual encoding into a shared context for CPU and GPU generation">
 </p>
 
 - 🧬 **Versioned context.** Each query binds a published context version *C<sub>t</sub>* and answers on a private branch, so new frames never disturb an answer in flight.
@@ -368,7 +326,7 @@ The paper follows video frames from visual encoding through streaming generation
 
 ## 🖥️ Platforms and Models
 
-The table covers the paper experiments. See the [Mac guide](python/README.md) and [AMD Linux guide](AMD/README.md) for current downloads, and the [Ryzen AI Max+ 388 results](#amd-ryzen-ai-max-388) for AMD development benchmarks.
+The table lists the configurations used for the video benchmarks. See the [Mac guide](python/README.md) and [AMD Linux guide](AMD/README.md) for current downloads, and the [Ryzen AI Max+ 388 results](#amd-ryzen-ai-max-388) for AMD development benchmarks.
 
 | Device (SoC) | Vision | Language engines | State continuation |
 |---|---|---|---|
@@ -390,22 +348,7 @@ The table covers the paper experiments. See the [Mac guide](python/README.md) an
 - [AMD Linux guide](AMD/README.md) with the Python download, a chat example and a desktop preview.
 - [Mac installation and user guide](python/README.md) with chat, streaming, tool calls, images and benchmarks.
 - [Mac runtime 0.2.2rc13](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc13) for arm64 CPython 3.12. Bring your own compatible model package.
-- [Paper](https://arxiv.org/abs/2610.35309) and [multimodal results](#-results-at-a-glance) on Apple, Rockchip and Qualcomm devices.
-
-## 📚 Citation
-
-If you find CrossInfer useful in your research, please cite:
-
-```bibtex
-@misc{li2026sharedcontext,
-  title        = {Shared Context, Separate Engines: Stateful Streaming Inference for Multimodal LLMs on Edge {SoCs}},
-  author       = {Li, Yilong and Yan, Chengpo and Zeng, Yijing and Wu, Hanlei and Song, Mingjun and Banerjee, Suman},
-  year         = {2026},
-  eprint       = {2610.35309},
-  archivePrefix = {arXiv},
-  url          = {https://arxiv.org/abs/2610.35309}
-}
-```
+- [Video benchmarks](#-results-at-a-glance) on Apple, Rockchip and Qualcomm devices.
 
 ## 🙏 Acknowledgements
 
