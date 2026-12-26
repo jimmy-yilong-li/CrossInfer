@@ -35,7 +35,8 @@
 
 <p align="center">
   <strong>CrossInfer</strong> is a lightweight runtime for efficient inference across CPUs, GPUs and NPUs.<br>
-  The GPU can take the next video frame while the CPU continues an answer from the same stream.
+  The GPU can take the next video frame while the CPU continues an answer from the same stream.<br>
+  <em>The paper is under review. We continue to maintain the project and improve the runtime.</em>
 </p>
 
 <p align="center">
@@ -62,7 +63,8 @@
 
 ## 🔥 News
 
-- **[2026-12-23]** 🚀 [**Download the Mac wheel · 0.2.2rc13**](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc13/crossinfer_runtime-0.2.2rc13-cp312-cp312-macosx_14_0_arm64.whl) · Eight concurrent [Qwen3.5-4B requests](#qwen35-4b-on-apple-silicon) reached **347.18 tokens/s** on M4 Max, **49.3% more than llama.cpp** and **68.0% more than Ollama**. [Installation and models](python/README.md#install)
+- **[2026-12-25]** 🚀 **[Mac runtime · rc14 preview](#qwen35-4b-on-apple-silicon)** · On M4 Max, Qwen3.5-4B delivered **364.38 tokens/s** across eight streams, **56.6% more than llama.cpp**. On [1,027-token prompts](python/README.md#one-request), the first text arrived in **492 ms**, **45.3% sooner than with MLX-LM**.
+- **[2026-12-23]** [**Download the Mac wheel · 0.2.2rc13**](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc13/crossinfer_runtime-0.2.2rc13-cp312-cp312-macosx_14_0_arm64.whl) · All four Qwen3.5 sizes support [tool calling](python/README.md#tool-calling) on Apple Silicon. [Installation and models](python/README.md#install)
 - **[2026-12-21]** [CrossInfer for AMD Ryzen AI · 0.1.0rc1](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/amd-v0.1.0rc1) brings local text chat to Python on Linux. The **2.49 MB wheel** includes the runtime and Python library for the Radeon 8060S. [Install](AMD/README.md#install) · [See the desktop preview](#crossinfer-desktop)
 - **[2026-12-19]** [AMD Ryzen AI Max+ 388](#amd-ryzen-ai-max-388) · With a 1,024-token prompt, Qwen3.5-4B produced its first token in **409 ms** on CrossInfer vs. **729 ms** on llama.cpp Vulkan.
 - **[2026-11]** 🚀 **27B and counting.** On Qwen3.6-27B and Qwen3.8-27B, SDEP increased request throughput by **up to 17.5%** and reduced mean time to first token by **up to 22.8%** vs. **Full Metal**.
@@ -79,7 +81,7 @@
 - **[2026-12-07]** CrossInfer added CIX package support for Inkling-2-Mini and SDEP v3 live batching for concurrent answers.
 - **[2026-11-29]** The Apple Silicon development build ran the 26.4B Inkling-2-Mini model on a 64 GB M4 Max, generating about **50 tokens/s** for one answer after a 32,768-token prefix.
 - **[2026-10]** ⚡ **Sub-second first tokens on live video.** On Apple M4 Max, SDEP cut p95 time to first token from **3.56 s to 0.86 s** versus GPU-only execution with context reuse on the same Qwen2.5-VL-3B stream.
-- **[2026-10]** 📄 The paper is out on [arXiv](https://arxiv.org/abs/2610.35309).
+- **[2026-10]** 📄 We posted the [preprint on arXiv](https://arxiv.org/abs/2610.35309).
 
 </details>
 
@@ -103,7 +105,7 @@ Type `/quit` to exit chat. To serve concurrent requests, run this command in the
 crossinfer serve --pkg "$MODEL" --host 127.0.0.1 --port 8080 --model-id local --sdep
 ```
 
-[Send a message](python/README.md#send-a-message) · [Call a tool](python/README.md#tool-calling) · [Monitor workloads](python/README.md#monitor-work) · [Runtime architecture](#-runtime-architecture)
+[Send a message](python/README.md#send-a-message) · [Call a tool](python/README.md#tool-calling) · [Send an image](python/README.md#send-an-image) · [Monitor workloads](python/README.md#monitor-work) · [Runtime architecture](#-runtime-architecture)
 
 **AMD Ryzen AI Max+ 388 · Linux 0.1.0rc1** · [Release](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/amd-v0.1.0rc1) · [Installation guide](AMD/README.md#install) · [Python example](AMD/README.md#ask-a-question)
 
@@ -111,13 +113,13 @@ Use CPython 3.12 on x86-64 Linux with ROCm 7 and a compatible local `.cix` model
 
 ## 📈 Progress
 
-**Apple Silicon · 0.2.2rc13** adds Nanbeige4.3-3B and extends tool calling to all four supported Qwen3.5 sizes. We verified tool requests and follow-up answers with both regular and streamed replies.
+**Apple Silicon** · The [rc13 download](#-quick-start) supports Nanbeige4.3-3B and tool calls on all four Qwen3.5 sizes. The **rc14 preview** adds [sampling and stop strings](python/README.md#sampling-and-stop-strings) for concurrent requests and [image detail controls](python/README.md#send-an-image) for Inkling.
 
 | [Mac runtime](python/README.md) | Supported models and features |
 | --- | --- |
 | Local chat and HTTP streaming | Inkling-2-Mini, Gemma 3 4B IT, Gemma 4 E2B / E4B IT, Qwen3.5 0.8B / 2B / 4B / 9B and Nanbeige4.3-3B |
 | [Tool calling](python/README.md#tool-calling) | Inkling-2-Mini and compatible Qwen3.5 and Nanbeige packages |
-| [Concurrent serving](python/README.md#serve-concurrent-requests) | Use `--sdep` for concurrent greedy requests or `--sdep-cache` for shared prompts from trusted clients. |
+| [Concurrent serving](python/README.md#serve-concurrent-requests) | Run multiple streams with `--sdep`. Choose `--sdep-cache` only when clients can share prompt data. |
 | [Accelerator workload](python/README.md#monitor-work) | `crossinfer workload --watch` or `GET /v1/workload` |
 
 **AMD Ryzen AI** · The [Python preview](AMD/README.md) returns complete text replies. The development build also supports streaming HTTP responses and runs Qwen3.5, Gemma 3 and Inkling-2-Mini on the Ryzen AI Max+ 388.
@@ -128,17 +130,20 @@ Use CPython 3.12 on x86-64 Linux with ROCm 7 and a compatible local `.cix` model
 
 **Eight concurrent HTTP requests · Mac Studio M4 Max · 59 input and 32 output tokens per request**
 
-CrossInfer rc13 finished all eight replies in **737 ms**, compared with **1.10 s** for llama.cpp. Its aggregate throughput was **2.85×** that of MLX-LM. With [one longer request](python/README.md#one-request), rc13 returned the first text **30.0% sooner than MLX-LM**.
+The rc14 preview finished all eight replies in **703 ms**, compared with **1.10 s** for llama.cpp. It delivered **76.3% more tokens per second than Ollama** and **2.99× the throughput of MLX-LM**.
 
 | Server | Aggregate tokens/s ↑ | First text ↓ | All eight complete ↓ |
 | --- | ---: | ---: | ---: |
-| **[CrossInfer 0.2.2rc13](#-quick-start)** | **347.18** | **205 ms** | **737 ms** |
+| **CrossInfer 0.2.2rc14 preview** | **364.38** | **185 ms** | **703 ms** |
+| [CrossInfer 0.2.2rc13](#-quick-start) | 347.18 | 205 ms | 737 ms |
 | CrossInfer 0.2.2rc6 | 291.39 | 240 ms | 879 ms |
 | llama.cpp b13331 | 232.61 | 472 ms | 1,101 ms |
 | Ollama 0.40.24 | 206.67 | 526 ms | 1,239 ms |
 | MLX-LM 0.31.1 | 121.99 | 1,391 ms | 2,099 ms |
 
-Medians on the same Mac, with six runs for rc13 on December 23 and three for each other server on December 21. Model packages and server settings differed. [Workload and measurements](python/README.md#eight-concurrent-requests)
+Medians on the same Mac. We ran rc14 on December 25 and rc13 on December 23 (six runs each), and the other servers on December 21 (three runs each). Packages and settings differed. [Workload and measurements](python/README.md#eight-concurrent-requests)
+
+**[Concurrent sampling](python/README.md#concurrent-sampling)** · In a separate story-writing test, eight clients generated **510.23 tokens/s** together, **3.88×** the throughput of the same rc14 build serving those requests one at a time.
 
 ### Qwen3.5-9B vs. llama.cpp and MLX
 
@@ -383,7 +388,7 @@ The table covers the paper experiments. See the [Mac guide](python/README.md) an
 ## 📦 What's Inside
 
 - [AMD Linux guide](AMD/README.md) with the Python download, a chat example and a desktop preview.
-- [Mac installation and user guide](python/README.md) with chat, HTTP streaming, workload monitoring and benchmark tables.
+- [Mac installation and user guide](python/README.md) with chat, streaming, tool calls, images and benchmarks.
 - [Mac runtime 0.2.2rc13](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc13) for arm64 CPython 3.12. Bring your own compatible model package.
 - [Paper](https://arxiv.org/abs/2610.35309) and [multimodal results](#-results-at-a-glance) on Apple, Rockchip and Qualcomm devices.
 

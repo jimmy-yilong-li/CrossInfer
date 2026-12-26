@@ -1,10 +1,20 @@
 # CrossInfer for Apple Silicon
 
-[Project home](../README.md) · [Install](#install) · [Chat](#chat-or-generate-once) · [Serve](#serve-a-local-application) · [Tool calling](#tool-calling) · [Workload](#monitor-work) · [Benchmarks](#mac-studio-benchmarks)
+[Project home](../README.md) · [Install](#install) · [Chat](#chat-or-generate-once) · [Serve](#serve-a-local-application) · [Tool calling](#tool-calling) · [Images](#send-an-image) · [Workload](#monitor-work) · [Benchmarks](#mac-studio-benchmarks)
 
 CrossInfer is a lightweight runtime for inference across accelerators. On a Mac, you can serve concurrent requests, let a model call your tools and [see which accelerator handles the work](#monitor-work).
 
 **[Download 0.2.2rc13 for Apple Silicon (.whl, 3.13 MB)](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc13/crossinfer_runtime-0.2.2rc13-cp312-cp312-macosx_14_0_arm64.whl)** · [Release notes](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc13) · [SHA-256](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc13/SHA256SUMS)
+
+## Mac runtime updates
+
+**rc13 is the current download.** It supports chat, streaming, tool calls and concurrent greedy requests. The [rc14 results](#mac-studio-benchmarks) come from a preview build. The examples below mark features that require rc14.
+
+| Task | rc13 | rc14 preview |
+| --- | --- | --- |
+| [Serve several clients](#serve-concurrent-requests) | Greedy decoding with `--sdep` | Greedy and sampled requests on the same server |
+| [Set a stop string](#sampling-and-stop-strings) | Start the server without `--sdep` or `--sdep-cache` | Works in both serving modes |
+| [Ask about an image](#send-an-image) | Inkling at the default detail | Choose low detail for a quick preview or high detail for small text |
 
 ## Supported models
 
@@ -29,6 +39,12 @@ python -m pip check
 crossinfer --help
 ```
 
+To check your installed version, run the following command.
+
+```sh
+python -c 'from importlib.metadata import version; print(version("crossinfer-runtime"))'
+```
+
 If pip reports an unsupported wheel, run `python -c 'import platform, sys; print(platform.machine(), sys.version)'` and check for `arm64` and Python 3.12.
 
 ## Chat or generate once
@@ -39,6 +55,8 @@ Set `MODEL` to your package path. Type a question in the chat, `/reset` for a ne
 export MODEL="$HOME/Models/qwen35-4b.cix"
 crossinfer chat --pkg "$MODEL" --temperature 0
 ```
+
+In the **rc14 preview**, run `crossinfer check-chat "$MODEL"` to check chat compatibility before starting a session.
 
 For a single reply, use `generate`.
 
@@ -78,13 +96,30 @@ Read the reply in `choices[0].message.content`. For **streaming**, add `"stream"
 
 ### Serve concurrent requests
 
-State-Driven Execution Planning (SDEP) schedules concurrent requests across the engines available to your model. Stop the first server with Control-C, restart it with `--sdep` and send `"temperature": 0` in each request.
+State-Driven Execution Planning (SDEP) schedules requests across the available accelerators. Stop the first server with Control-C, then start it with `--sdep`. Send the [same request](#send-a-message) from two terminals. With rc13, keep `"temperature": 0` and omit custom stop strings.
 
 ```sh
 crossinfer serve --pkg "$MODEL" --host 127.0.0.1 --port 8080 --model-id local --sdep
 ```
 
-Use `--sdep-cache` in place of `--sdep` to reuse shared text prefixes across requests. Enable this only when all clients may share prompt data. [Watch live accelerator activity](#monitor-work) as you send requests.
+Use `--sdep-cache` in place of `--sdep` only when clients can share prompt data. [Watch accelerator activity](#monitor-work) while the requests run.
+
+### Sampling and stop strings
+
+Use the [ordinary server](#start-the-server) on rc13. With the rc14 preview, you can also run this request on a [concurrent server](#serve-concurrent-requests) alongside greedy requests. Each client chooses its own settings.
+
+```sh
+curl -fsSN http://127.0.0.1:8080/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "model": "local",
+    "messages": [{"role": "user", "content": "Write three different names for a sailboat, one per line."}],
+    "temperature": 0.7, "top_k": 40, "top_p": 0.92, "seed": 17,
+    "stop": ["\n"], "stream": true, "max_tokens": 64, "reasoning_effort": "none"
+  }'
+```
+
+This Qwen3.5 example stops at the first newline. The reply excludes the matched text. Remove `stop` to let the model continue past the first line. For a single JSON reply, set `stream` to `false`.
 
 ## Tool calling
 
@@ -162,7 +197,7 @@ else:
     raise RuntimeError(first.finish_reason)
 ```
 
-The tool returns both the order ID and its status. We checked both order IDs with Qwen3.5-4B on the rc13 wheel. The final wording can vary.
+The application returns the order ID and its status to the model. With the Qwen3.5-4B package, A123 should return **Shipped**. The exact wording can vary.
 
 ```text
 get_order_status {'order_id': 'A123', 'order_status': 'Shipped'}
@@ -182,6 +217,40 @@ Try changing the order ID in the question to `B456`. The reply should now report
 
 For compatible Qwen3.5 and Nanbeige packages, check `data[0].x_crossinfer.tool_calling` in `GET /v1/models`. If it advertises `validation.path`, send the messages and tools to that path with `POST`. A response of `{"valid": true}` confirms the request format and tool history. Your application still needs to validate the arguments before running a function.
 
+## Send an image
+
+Use an Inkling-2-Mini package with vision support. Stop the text server and start the image server in the activated environment. Replace the model path with your own.
+
+```sh
+export MODEL="$HOME/Models/inkling2_mini_native.cimp"
+crossinfer serve --pkg "$MODEL" --host 127.0.0.1 --port 8080 --model-id local --max-seq-len 8192 --sdep
+```
+
+In a second terminal, activate the same environment and [install the OpenAI Python client](#look-up-an-order). Save this example as `photo.py` and run `python photo.py photo.jpg` with a local JPEG.
+
+```python
+import base64
+import sys
+from pathlib import Path
+from openai import OpenAI
+
+client = OpenAI(base_url="http://127.0.0.1:8080/v1", api_key="local")
+jpeg = base64.b64encode(Path(sys.argv[1]).read_bytes()).decode("ascii")
+image = {"url": f"data:image/jpeg;base64,{jpeg}"}
+
+reply = client.chat.completions.create(
+    model="local",
+    messages=[{"role": "user", "content": [
+        {"type": "image_url", "image_url": image},
+        {"type": "text", "text": "Describe this image in one sentence."},
+    ]}],
+    temperature=0, max_tokens=96, reasoning_effort="none",
+)
+print(reply.choices[0].message.content)
+```
+
+**rc14 preview.** For a [quicker response](#inkling-2-mini), add `image["detail"] = "low"` before the request. Set it to `"high"` or omit the option when fine detail matters. The setting belongs inside `image_url`.
+
 ## Monitor work
 
 Open a second terminal to see how the [concurrent server](#serve-concurrent-requests) distributes work across accelerators. The display reports CrossInfer's workload on this server. Press Control-C to stop watching.
@@ -197,15 +266,18 @@ For a single JSON sample, run `crossinfer workload --port 8080 --json` or `curl 
 
 **Apple M4 Max · 40 GPU cores · 64 GB**
 
-[Eight clients](#eight-concurrent-requests) · [One request](#one-request) · [Inkling vs. Splash](#inkling-2-mini) · [Gemma vs. llama.cpp and Ollama](#gemma-4-e4b-it) · [Qwen vs. Ollama](#qwen35-9b) · [Earlier builds](#development-history)
+Compared with the [current download, rc13](#install), the **rc14 preview** raised Qwen3.5-4B throughput by **5.0%** across eight streams and cut the wait for first text by **21.8%** on a single 1,027-token request.
+
+[Eight clients](#eight-concurrent-requests) · [One request](#one-request) · [Concurrent sampling](#concurrent-sampling) · [Inkling vs. Splash](#inkling-2-mini) · [Gemma vs. llama.cpp and Ollama](#gemma-4-e4b-it) · [Qwen vs. Ollama](#qwen35-9b) · [Earlier builds](#development-history)
 
 ### Eight concurrent requests
 
-**Qwen3.5-4B · 59 input tokens and 32 output tokens per client.** CrossInfer rc13 served eight streams at **347.18 tokens/s** in aggregate, **49.3% above llama.cpp** and **68.0% above Ollama**.
+**Qwen3.5-4B · 59 input tokens and 32 output tokens per client.** The rc14 preview served eight streams at **364.38 tokens/s**, **56.6% above llama.cpp** and **76.3% above Ollama**.
 
 | HTTP server | Aggregate tokens/s ↑ | First text ↓ | All eight complete ↓ |
 | --- | ---: | ---: | ---: |
-| **CrossInfer rc13** | **347.18** | **205.11 ms** | **737.38 ms** |
+| **CrossInfer rc14 preview** | **364.38** | **185.36 ms** | **702.61 ms** |
+| CrossInfer rc13 | 347.18 | 205.11 ms | 737.38 ms |
 | CrossInfer rc6 | 291.39 | 239.98 ms | 878.56 ms |
 | llama.cpp b13331 · Q4_K_M | 232.61 | 472.20 ms | 1,100.55 ms |
 | Ollama 0.40.24 · Q4_K_M | 206.67 | 525.85 ms | 1,238.70 ms |
@@ -213,22 +285,36 @@ For a single JSON sample, run `crossinfer workload --port 8080 --json` or `curl 
 
 **How to read the table.** After a warmup, eight clients sent counting requests 2 ms apart. Throughput counts all 256 output tokens from the first request to the last completed stream. First text is the median time clients waited for a nonblank response.
 
-We report medians of six runs for rc13 on December 23, 2026, and three per server for rc6 and the other engines on December 21. Both CrossInfer builds used `--sdep` without shared prompt reuse. The servers used different model packages and settings. Some replies separated numbers with commas, others with spaces.
+We ran rc14 on December 25 and rc13 on December 23, 2026, six times each. We ran rc6 and the other engines three times each on December 21. The table shows medians. CrossInfer used `--sdep` without shared prompt reuse. Packages and settings differed. Some replies separated numbers with commas, others with spaces.
 
 ### One request
 
-**Qwen3.5-4B · 1,027 input tokens · 64 output tokens.** CrossInfer rc13 returned first text **20.0% sooner than llama.cpp**, **22.5% sooner than Ollama** and **30.0% sooner than MLX-LM**.
+**Qwen3.5-4B · 1,027 input tokens · 64 output tokens.** With rc14, clients waited **37.4% less for first text than with llama.cpp**, **39.4% less than with Ollama** and **45.3% less than with MLX-LM**.
 
 | HTTP server | First text ↓ | Full reply ↓ |
 | --- | ---: | ---: |
-| **CrossInfer rc13** | **628.25 ms** | **1,138.81 ms** |
+| **CrossInfer rc14 preview** | **491.60 ms** | **948.19 ms** |
+| CrossInfer rc13 | 628.25 ms | 1,138.81 ms |
 | llama.cpp b13331 | 785.15 ms | 1,362.80 ms |
 | Ollama 0.40.24 | 810.68 ms | 1,410.34 ms |
 | MLX-LM 0.31.1 | 898.08 ms | 1,348.75 ms |
 
-Each row shows the median of six streamed requests on the same Mac without prompt reuse. We tested rc13 on December 23 and the other servers on December 21 with their respective model packages. Both times start when the client sends the request.
+Each row shows the median of six streamed requests on the same Mac without prompt reuse. We tested rc14 on December 25, rc13 on December 23 and the other servers on December 21 with their respective packages. Both times start when the client sends the request. We included all six rc14 runs, including the first request that took 1.10 s to return text.
+
+### Concurrent sampling
+
+**Qwen3.5-4B · eight simultaneous requests · 48 generated tokens each.** In a separate test, eight clients asked for different stories. The [rc14 preview](#sampling-and-stop-strings) lets each client choose its sampling settings and stop strings.
+
+| rc14 serving mode | Aggregate tokens/s ↑ | All eight complete ↓ |
+| --- | ---: | ---: |
+| **Concurrent** | **510.23** | **753 ms** |
+| One at a time | 131.52 | 2,920 ms |
+
+Both modes used the same model and sampling settings, with no prompt reuse. We ran each twice in opposite order. The **3.88×** speedup compares the two modes on the story prompts. The counting test above uses shorter replies and greedy decoding.
 
 ### Inkling-2-Mini
+
+**[Image detail](#send-an-image) in the rc14 preview.** On two synthetic 12 MP test images, Inkling returned a one-token reply in **352 ms** at low detail and **6.41 s** at high detail. Each image ran at both settings without prompt reuse. Low detail sacrifices fine features. We did not evaluate recognition accuracy.
 
 #### Single-stream decoding
 
