@@ -4,19 +4,17 @@
 
 CrossInfer is a lightweight runtime for inference across accelerators. On a Mac, you can serve concurrent requests, let a model call your tools and [see which accelerator handles the work](#monitor-work).
 
-**[Download 0.2.2rc13 for Apple Silicon (.whl, 3.13 MB)](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc13/crossinfer_runtime-0.2.2rc13-cp312-cp312-macosx_14_0_arm64.whl)** · [Release notes](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc13) · [SHA-256](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc13/SHA256SUMS)
+**[Download 0.2.2rc15 for Apple Silicon (.whl, 3.77 MB)](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc15/crossinfer_runtime-0.2.2rc15-cp312-cp312-macosx_14_0_arm64.whl)** · [Release notes](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc15) · [SHA-256](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc15/SHA256SUMS)
 
-## Mac runtime updates
+## New in rc15
 
-**[rc13](#install) is the current download.** It supports chat, streaming, tool calls and concurrent greedy requests. The rc14 preview and the December 30 development build are separate from this download.
+With [SDEP](#serve-concurrent-requests), Inkling-2-Mini can finish a short reply on the CPU while the GPU reads another client’s document. Check [accelerator activity](#monitor-work) during a request.
 
-**December 30 · In development.** [SDEP keeps a reply streaming](#heterogeneous-serving) while the GPU reads a new document. Both the standard and concurrent servers can now [require a tool call or select a function by name](#choose-a-tool).
-
-| Task | rc13 | rc14 preview |
-| --- | --- | --- |
-| [Serve several clients](#serve-concurrent-requests) | Greedy decoding with `--sdep` | Greedy and sampled requests on the same server |
-| [Set a stop string](#sampling-and-stop-strings) | Start the server without `--sdep` or `--sdep-cache` | Works in both serving modes |
-| [Ask about an image](#send-an-image) | Inkling at the default detail | Choose low detail for a quick preview or high detail for small text |
+| Task | What to do |
+| --- | --- |
+| [Choose a tool](#choose-a-tool) | Use `"required"` to request a call or select a function by name. Both JSON and streaming responses support these choices. |
+| [Serve several clients](#sampling-and-stop-strings) | Run `--sdep` and let each client set its own temperature and stop strings. |
+| [Ask about an image](#send-an-image) | Choose low detail for a quick Inkling preview or high detail for small text. |
 
 ## Supported models
 
@@ -31,12 +29,12 @@ CrossInfer is a lightweight runtime for inference across accelerators. On a Mac,
 
 Use **macOS 14 or later** and **arm64 CPython 3.12**. Supply your own compatible `.cix` file or `.cimp` directory. The wheel contains the runtime only.
 
-Run these commands in a writable folder. The install command verifies the [published SHA-256 checksum](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc13/SHA256SUMS).
+Run these commands in a writable folder. The install command verifies the [published SHA-256 checksum](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc15/SHA256SUMS).
 
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install --only-binary=:all: "https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc13/crossinfer_runtime-0.2.2rc13-cp312-cp312-macosx_14_0_arm64.whl#sha256=32f2a65313e3778c86dfc1ce868758250a9bf6afcdaac5938b066f94c8bed578"
+python -m pip install --only-binary=:all: "https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc15/crossinfer_runtime-0.2.2rc15-cp312-cp312-macosx_14_0_arm64.whl#sha256=b56084d56fe4ace34aa2fc9f7049152d58f3811afc7de8998190a1b7b2399414"
 python -m pip check
 crossinfer --help
 ```
@@ -49,6 +47,8 @@ python -c 'from importlib.metadata import version; print(version("crossinfer-run
 
 If pip reports an unsupported wheel, run `python -c 'import platform, sys; print(platform.machine(), sys.version)'` and check for `arm64` and Python 3.12.
 
+Upgrading a Python application from rc13? See the [SDK changes](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc15) before switching.
+
 ## Chat or generate once
 
 Set `MODEL` to your package path. Type a question in the chat, `/reset` for a new conversation or `/quit` to exit.
@@ -58,7 +58,7 @@ export MODEL="$HOME/Models/qwen35-4b.cix"
 crossinfer chat --pkg "$MODEL" --temperature 0
 ```
 
-In the **rc14 preview**, run `crossinfer check-chat "$MODEL"` to check chat compatibility before starting a session.
+Run `crossinfer check-chat "$MODEL"` to check chat compatibility before starting a session.
 
 For a single reply, use `generate`.
 
@@ -98,7 +98,7 @@ Read the reply in `choices[0].message.content`. For **streaming**, add `"stream"
 
 ### Serve concurrent requests
 
-State-Driven Execution Planning (SDEP) schedules requests across the available accelerators. Stop the first server with Control-C, then start it with `--sdep`. Send the [same request](#send-a-message) from two terminals. With rc13, keep `"temperature": 0` and omit custom stop strings.
+State-Driven Execution Planning (SDEP) schedules requests across the available accelerators. Stop the first server with Control-C, then start it with `--sdep`. Send the [same request](#send-a-message) from two terminals. Each client can set its own sampling options.
 
 ```sh
 crossinfer serve --pkg "$MODEL" --host 127.0.0.1 --port 8080 --model-id local --sdep
@@ -108,7 +108,7 @@ Use `--sdep-cache` in place of `--sdep` only when clients can share prompt data.
 
 ### Sampling and stop strings
 
-Use the [ordinary server](#start-the-server) on rc13. With the rc14 preview, you can also run this request on a [concurrent server](#serve-concurrent-requests) alongside greedy requests. Each client chooses its own settings.
+Run this request on the [ordinary server](#start-the-server) or alongside greedy requests on the [concurrent server](#serve-concurrent-requests).
 
 ```sh
 curl -fsSN http://127.0.0.1:8080/v1/chat/completions \
@@ -216,8 +216,8 @@ In the [order example](#look-up-an-order), set `tool_choice` on the **first** re
 | --- | --- | --- |
 | Let the model decide | `"auto"` | rc13 and later |
 | Answer without calling a tool | `"none"` | rc13 and later |
-| Call at least one declared tool | `"required"` | December 30 development build |
-| Call only the order lookup function | `{"type":"function","function":{"name":"get_order_status"}}` | December 30 development build |
+| Call at least one declared tool | `"required"` | rc15 |
+| Call only the order lookup function | `{"type":"function","function":{"name":"get_order_status"}}` | rc15 |
 
 A named choice selects the function. To request a single call, also set `parallel_tool_calls=False` in Python. The name must match a function in `tools`. An undeclared name returns HTTP 400.
 
@@ -265,7 +265,7 @@ reply = client.chat.completions.create(
 print(reply.choices[0].message.content)
 ```
 
-**rc14 preview.** For a [quicker response](#inkling-2-mini), add `image["detail"] = "low"` before the request. Set it to `"high"` or omit the option when fine detail matters. The setting belongs inside `image_url`.
+For a [quicker response](#inkling-2-mini), add `image["detail"] = "low"` before the request. Set it to `"high"` or omit the option when fine detail matters. The setting belongs inside `image_url`.
 
 ## Monitor work
 
@@ -276,17 +276,21 @@ source .venv/bin/activate
 crossinfer workload --port 8080 --watch
 ```
 
+For Inkling, `cpu.incoming_handoffs` counts replies transferred to the CPU and `cpu.decode_steps` reports the work it completed.
+
 For a single JSON sample, run `crossinfer workload --port 8080 --json` or `curl -fsS http://127.0.0.1:8080/v1/workload`. For example, `gpu.max_batch` reports the largest group of requests the GPU handled together. A Qwen text workload can run entirely on the GPU.
 
 ## Mac Studio benchmarks
 
 **Apple M4 Max · 40 GPU cores · 64 GB**
 
-Compared with the [current download, rc13](#install), the **rc14 preview** raised Qwen3.5-4B throughput by **5.0%** across eight streams and cut the wait for first text by **21.8%** on a single 1,027-token request.
+On Mac Studio M4 Max, the [rc15 download](#install) reached **355.73 tokens/s** across eight Qwen3.5-4B streams. With one client and a 1,027-token prompt, first text arrived in **509 ms**.
 
 [Heterogeneous serving](#heterogeneous-serving) · [Eight clients](#eight-concurrent-requests) · [One request](#one-request) · [Concurrent sampling](#concurrent-sampling) · [Inkling vs. Splash](#inkling-2-mini) · [Gemma vs. llama.cpp and Ollama](#gemma-4-e4b-it) · [Qwen vs. Ollama](#qwen35-9b) · [Earlier builds](#development-history)
 
 ### Heterogeneous serving
+
+**rc15 · Inkling-2-Mini.** The CPU took over a streaming reply while the GPU read another client’s 612-token prompt. In three trials, the longest gaps between updates were 22.97, 23.05 and 23.81 ms. Both replies matched the text returned when each client ran alone.
 
 **December 30 development build · Inkling-2-Mini.** One client streamed a 15-token answer. After the ninth text update, a second client submitted a 612-token synthetic prompt for a one-token reply. With SDEP, the CPU finished the first answer while the GPU read the new prompt. We alternated the two modes on the same Mac with prompt reuse off. Each cell is the median of four runs.
 
@@ -299,7 +303,7 @@ Compared with the [current download, rc13](#install), the **rc14 preview** raise
 
 Both answers matched in all four pairs. In a separate [named tool](#choose-a-tool) test, the second client requested a lookup for slot `"001"`. Both modes preserved the leading zeros. In the final replay, the first stream finished **202 ms** after the ninth update with SDEP, compared with **636 ms** on Metal alone.
 
-**Qwen3.5 · One warm HTTP request.** The GPU and Neural Engine worked together on a 479-token prompt. Each request generated one token. The medians below cover six warm requests per configuration with the same model package and no prompt reuse. They include HTTP and tokenization.
+**Qwen3.5 · December 30 development build only.** The GPU and Neural Engine worked together on a 479-token prompt. The rc15 wheel runs these models on the GPU. Each request generated one token. The medians below cover six warm requests per configuration with the same model package and no prompt reuse. They include HTTP and tokenization.
 
 | Model | Metal only | GPU + Neural Engine | Time saved |
 | --- | ---: | ---: | ---: |
@@ -311,11 +315,12 @@ These tests measure the effect of sharing work across accelerators on one Mac. T
 
 ### Eight concurrent requests
 
-**Qwen3.5-4B · 59 input tokens and 32 output tokens per client.** The rc14 preview served eight streams at **364.38 tokens/s**, **56.6% above llama.cpp** and **76.3% above Ollama**.
+**Qwen3.5-4B · 59 input tokens and 32 output tokens per client.** With rc15, aggregate throughput was **52.9% above llama.cpp** and **72.1% above Ollama**.
 
 | HTTP server | Aggregate tokens/s ↑ | First text ↓ | All eight complete ↓ |
 | --- | ---: | ---: | ---: |
-| **CrossInfer rc14 preview** | **364.38** | **185.36 ms** | **702.61 ms** |
+| **CrossInfer rc15** | **355.73** | **195.06 ms** | **719.66 ms** |
+| CrossInfer rc14 preview | 364.38 | 185.36 ms | 702.61 ms |
 | CrossInfer rc13 | 347.18 | 205.11 ms | 737.38 ms |
 | CrossInfer rc6 | 291.39 | 239.98 ms | 878.56 ms |
 | llama.cpp b13331 · Q4_K_M | 232.61 | 472.20 ms | 1,100.55 ms |
@@ -324,21 +329,22 @@ These tests measure the effect of sharing work across accelerators on one Mac. T
 
 **How to read the table.** After a warmup, eight clients sent counting requests 2 ms apart. Throughput counts all 256 output tokens from the first request to the last completed stream. First text is the median time clients waited for a nonblank response.
 
-We ran rc14 on December 25 and rc13 on December 23, 2026, six times each. We ran rc6 and the other engines three times each on December 21. The table shows medians. CrossInfer used `--sdep` without shared prompt reuse. Packages and settings differed. Some replies separated numbers with commas, others with spaces.
+We ran rc15 on December 31, rc14 on December 25 and rc13 on December 23, 2026, six times each. We ran rc6 and the other engines three times each on December 21. The table shows medians. CrossInfer used `--sdep` without shared prompt reuse. Packages and settings differed. Some replies separated numbers with commas, others with spaces.
 
 ### One request
 
-**Qwen3.5-4B · 1,027 input tokens · 64 output tokens.** With rc14, clients waited **37.4% less for first text than with llama.cpp**, **39.4% less than with Ollama** and **45.3% less than with MLX-LM**.
+**Qwen3.5-4B · 1,027 input tokens · 64 output tokens.** With rc15, clients waited **35.2% less for first text than with llama.cpp**, **37.2% less than with Ollama** and **43.3% less than with MLX-LM**.
 
 | HTTP server | First text ↓ | Full reply ↓ |
 | --- | ---: | ---: |
-| **CrossInfer rc14 preview** | **491.60 ms** | **948.19 ms** |
+| **CrossInfer rc15** | **509.17 ms** | **978.70 ms** |
+| CrossInfer rc14 preview | 491.60 ms | 948.19 ms |
 | CrossInfer rc13 | 628.25 ms | 1,138.81 ms |
 | llama.cpp b13331 | 785.15 ms | 1,362.80 ms |
 | Ollama 0.40.24 | 810.68 ms | 1,410.34 ms |
 | MLX-LM 0.31.1 | 898.08 ms | 1,348.75 ms |
 
-Each row shows the median of six streamed requests on the same Mac without prompt reuse. We tested rc14 on December 25, rc13 on December 23 and the other servers on December 21 with their respective packages. Both times start when the client sends the request. We included all six rc14 runs, including the first request that took 1.10 s to return text.
+Each row shows the median of six streamed requests on the same Mac without prompt reuse. We tested rc15 on December 31, rc14 on December 25, rc13 on December 23 and the other servers on December 21 with their respective packages. Both times start when the client sends the request. The medians include the first request in each set, which took 1.12 s for rc15 and 1.10 s for rc14 to return text.
 
 ### Concurrent sampling
 

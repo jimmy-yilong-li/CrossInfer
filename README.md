@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc13/crossinfer_runtime-0.2.2rc13-cp312-cp312-macosx_14_0_arm64.whl"><img src="https://img.shields.io/badge/Download_Mac_wheel-0.2.2rc13-007D77" alt="Download Mac wheel 0.2.2rc13"></a>
+  <a href="https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc15/crossinfer_runtime-0.2.2rc15-cp312-cp312-macosx_14_0_arm64.whl"><img src="https://img.shields.io/badge/Download_Mac_wheel-0.2.2rc15-007D77" alt="Download Mac wheel 0.2.2rc15"></a>
   <a href="AMD/README.md"><img src="https://img.shields.io/badge/AMD_Linux-0.1.0rc1-B31B1B" alt="AMD Linux 0.1.0rc1"></a>
 </p>
 
@@ -34,9 +34,10 @@
 
 ## 🔥 News
 
-- **[2026-12-30]** **[Mac development build · SDEP](#heterogeneous-inference-on-apple-silicon)** · On M4 Max, the longest pause in an Inkling-2-Mini reply fell from **336 ms to 27 ms** while the GPU read a second prompt. Total time to complete both requests fell **14.6%** vs. Metal alone. Apps can also [require a tool or select one by name](python/README.md#choose-a-tool).
+- **[2026-12-31]** **[CrossInfer 0.2.2rc15 for Apple Silicon](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc15/crossinfer_runtime-0.2.2rc15-cp312-cp312-macosx_14_0_arm64.whl)** · Qwen3.5-4B served eight clients at **355.73 tokens/s**, **52.9% above llama.cpp** on the same M4 Max. SDEP keeps Inkling streaming across CPU and GPU. Both HTTP modes support [required and named tool calls](python/README.md#choose-a-tool).
+- **[2026-12-30]** **[Mac development build · SDEP](#heterogeneous-inference-on-apple-silicon)** · On M4 Max, the longest pause in an Inkling-2-Mini reply fell from **336 ms to 27 ms** while the GPU read a second prompt. Total time to complete both requests fell **14.6%** vs. Metal alone.
 - **[2026-12-25]** 🚀 **[Mac runtime · rc14 preview](#qwen35-4b-on-apple-silicon)** · On M4 Max, Qwen3.5-4B delivered **364.38 tokens/s** across eight streams, **56.6% more than llama.cpp**. On [1,027-token prompts](python/README.md#one-request), the first text arrived in **492 ms**, **45.3% sooner than with MLX-LM**.
-- **[2026-12-23]** [**Download the Mac wheel · 0.2.2rc13**](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc13/crossinfer_runtime-0.2.2rc13-cp312-cp312-macosx_14_0_arm64.whl) · All four Qwen3.5 sizes support [tool calling](python/README.md#tool-calling) on Apple Silicon. [Installation and models](python/README.md#install)
+- **[2026-12-23]** [**Mac runtime · rc13**](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc13/crossinfer_runtime-0.2.2rc13-cp312-cp312-macosx_14_0_arm64.whl) · All four Qwen3.5 sizes support [tool calling](python/README.md#tool-calling) on Apple Silicon. [Installation and models](python/README.md#install)
 - **[2026-12-21]** [CrossInfer for AMD Ryzen AI · 0.1.0rc1](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/amd-v0.1.0rc1) brings local text chat to Python on Linux. The **2.49 MB wheel** includes the runtime and Python library for the Radeon 8060S. [Install](AMD/README.md#install) · [See the desktop preview](#crossinfer-desktop)
 - **[2026-12-19]** [AMD Ryzen AI Max+ 388](#amd-ryzen-ai-max-388) · With a 1,024-token prompt, Qwen3.5-4B produced its first token in **409 ms** on CrossInfer vs. **729 ms** on llama.cpp Vulkan.
 - **[2026-11]** 🚀 **27B and counting.** On Qwen3.6-27B and Qwen3.8-27B, SDEP increased request throughput by **up to 17.5%** and reduced mean time to first token by **up to 22.8%** vs. **Full Metal**.
@@ -58,14 +59,14 @@
 
 ## 🚀 Quick Start
 
-**[Download CrossInfer 0.2.2rc13 for Apple Silicon (.whl)](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc13/crossinfer_runtime-0.2.2rc13-cp312-cp312-macosx_14_0_arm64.whl)** · [Release notes](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc13) · [SHA-256](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc13/SHA256SUMS) · [Mac guide](python/README.md#install)
+**[Download CrossInfer 0.2.2rc15 for Apple Silicon (.whl)](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc15/crossinfer_runtime-0.2.2rc15-cp312-cp312-macosx_14_0_arm64.whl)** · [Release notes](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc15) · [SHA-256](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc15/SHA256SUMS) · [Mac guide](python/README.md#install)
 
-On **Apple Silicon**, use **macOS 14+** and **arm64 CPython 3.12**. The **3.13 MB** wheel ships separately from model weights. Set `MODEL` to your local `.cix` file or `.cimp` directory.
+On **Apple Silicon**, use **macOS 14+** and **arm64 CPython 3.12**. The **3.77 MB** wheel ships separately from model weights. Set `MODEL` to your local `.cix` file or `.cimp` directory.
 
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install --only-binary=:all: "https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc13/crossinfer_runtime-0.2.2rc13-cp312-cp312-macosx_14_0_arm64.whl#sha256=32f2a65313e3778c86dfc1ce868758250a9bf6afcdaac5938b066f94c8bed578"
+python -m pip install --only-binary=:all: "https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc15/crossinfer_runtime-0.2.2rc15-cp312-cp312-macosx_14_0_arm64.whl#sha256=b56084d56fe4ace34aa2fc9f7049152d58f3811afc7de8998190a1b7b2399414"
 export MODEL="$HOME/Models/model.cix"
 crossinfer chat --pkg "$MODEL" --temperature 0
 ```
@@ -84,13 +85,13 @@ Use CPython 3.12 on x86-64 Linux with ROCm 7 and a compatible local `.cix` model
 
 ## 📈 Progress
 
-**Apple Silicon** · The [rc13 download](#-quick-start) supports Nanbeige4.3-3B and tool calls on all four Qwen3.5 sizes. The **rc14 preview** adds [sampling and stop strings](python/README.md#sampling-and-stop-strings) for concurrent requests and [image detail controls](python/README.md#send-an-image) for Inkling.
+**Apple Silicon** · With [rc15](#-quick-start), Inkling-2-Mini can finish a short reply on the CPU while the GPU reads a second prompt. [See the two-client results](#heterogeneous-inference-on-apple-silicon).
 
 | [Mac runtime](python/README.md) | Supported models and features |
 | --- | --- |
 | Local chat and HTTP streaming | Inkling-2-Mini, Gemma 3 4B IT, Gemma 4 E2B / E4B IT, Qwen3.5 0.8B / 2B / 4B / 9B and Nanbeige4.3-3B |
-| [Tool calling](python/README.md#tool-calling) | Inkling-2-Mini and compatible Qwen3.5 and Nanbeige packages. The [December 30 build](python/README.md#choose-a-tool) adds required and named calls. |
-| [Concurrent serving](python/README.md#serve-concurrent-requests) | Run multiple streams with `--sdep`. Choose `--sdep-cache` only when clients can share prompt data. |
+| [Tool calling](python/README.md#tool-calling) | Inkling-2-Mini and compatible Qwen3.5 and Nanbeige packages. [Require a call or select a function](python/README.md#choose-a-tool). |
+| [Concurrent serving](python/README.md#serve-concurrent-requests) | Serve [sampled and greedy requests](python/README.md#sampling-and-stop-strings) together with `--sdep`. Enable `--sdep-cache` only for trusted clients. |
 | [Accelerator workload](python/README.md#monitor-work) | `crossinfer workload --watch` or `GET /v1/workload` |
 
 **AMD Ryzen AI** · The [Python preview](AMD/README.md) returns complete text replies. The development build also supports streaming HTTP responses and runs Qwen3.5, Gemma 3 and Inkling-2-Mini on the Ryzen AI Max+ 388.
@@ -99,7 +100,11 @@ Use CPython 3.12 on x86-64 Linux with ROCm 7 and a compatible local `.cix` model
 
 ### Heterogeneous inference on Apple Silicon
 
-**Mac Studio M4 Max · December 30 development build**
+**Mac Studio M4 Max · [rc15](#-quick-start)**
+
+As a second client submitted a document, the CPU picked up the first client’s Inkling reply. Across three trials, the median longest pause in that stream was **23.05 ms**.
+
+**December 30 development build · Metal vs. SDEP**
 
 An Inkling-2-Mini reply was already streaming when a second client sent a 612-token synthetic prompt. SDEP let the CPU finish the reply while the GPU read the new prompt. Both answers matched the Metal-only run.
 
@@ -110,24 +115,25 @@ An Inkling-2-Mini reply was already streaming when a second client sent a 612-to
 | Time to answer the second request | 585.85 ms | **505.90 ms** | **13.6%** |
 | Elapsed time to finish both requests | 780.85 ms | **666.55 ms** | **14.6%** |
 
-For **Qwen3.5-9B**, the GPU and Neural Engine processed a 479-token prompt together. A warm one-token HTTP reply took **385.85 ms** versus **418.05 ms** on Metal alone, a **7.7%** reduction. [Mac measurements and test conditions](python/README.md#heterogeneous-serving)
+In a separate development test on **Qwen3.5-9B**, the GPU and Neural Engine processed a 479-token prompt together. A warm one-token HTTP reply took **385.85 ms** versus **418.05 ms** on Metal alone, a **7.7%** reduction. This configuration is outside the rc15 wheel. [Mac measurements and test conditions](python/README.md#heterogeneous-serving)
 
 ### Qwen3.5-4B on Apple Silicon
 
 **Eight concurrent HTTP requests · Mac Studio M4 Max · 59 input and 32 output tokens per request**
 
-The rc14 preview finished all eight replies in **703 ms**, compared with **1.10 s** for llama.cpp. It delivered **76.3% more tokens per second than Ollama** and **2.99× the throughput of MLX-LM**.
+The [rc15 wheel](#-quick-start) finished all eight replies in **720 ms**, compared with **1.10 s** for llama.cpp. It delivered **72.1% more tokens per second than Ollama** and **2.92× the throughput of MLX-LM**.
 
 | Server | Aggregate tokens/s ↑ | First text ↓ | All eight complete ↓ |
 | --- | ---: | ---: | ---: |
-| **CrossInfer 0.2.2rc14 preview** | **364.38** | **185 ms** | **703 ms** |
-| [CrossInfer 0.2.2rc13](#-quick-start) | 347.18 | 205 ms | 737 ms |
+| **CrossInfer 0.2.2rc15** | **355.73** | **195 ms** | **720 ms** |
+| CrossInfer 0.2.2rc14 preview | 364.38 | 185 ms | 703 ms |
+| [CrossInfer 0.2.2rc13](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc13) | 347.18 | 205 ms | 737 ms |
 | CrossInfer 0.2.2rc6 | 291.39 | 240 ms | 879 ms |
 | llama.cpp b13331 | 232.61 | 472 ms | 1,101 ms |
 | Ollama 0.40.24 | 206.67 | 526 ms | 1,239 ms |
 | MLX-LM 0.31.1 | 121.99 | 1,391 ms | 2,099 ms |
 
-Medians on the same Mac. We ran rc14 on December 25 and rc13 on December 23 (six runs each), and the other servers on December 21 (three runs each). Packages and settings differed. [Workload and measurements](python/README.md#eight-concurrent-requests)
+Medians on the same Mac. We ran rc15 on December 31, rc14 on December 25 and rc13 on December 23 (six runs each), and the other servers on December 21 (three runs each). Packages and settings differed. [Workload and measurements](python/README.md#eight-concurrent-requests)
 
 **[Concurrent sampling](python/README.md#concurrent-sampling)** · In a separate story-writing test, eight clients generated **510.23 tokens/s** together, **3.88×** the throughput of the same rc14 build serving those requests one at a time.
 
@@ -239,7 +245,7 @@ Select a local model, start a conversation and see which accelerators are active
 
 ## 🧩 Runtime Architecture
 
-In the [rc13 download](#-quick-start), Inkling-2-Mini can continue a reply on the CPU or GPU using the same context. See the [new scheduling results](#heterogeneous-inference-on-apple-silicon) and the [video pipeline](#video-pipeline) for two ways to share work across accelerators.
+Inkling-2-Mini can continue a reply on the CPU or GPU using the same context. See [concurrent requests on Mac](#heterogeneous-inference-on-apple-silicon) and [live video](#video-pipeline).
 
 ```mermaid
 flowchart TB
@@ -363,7 +369,7 @@ The table lists the configurations used for the video benchmarks. See the [Mac g
 
 - [AMD Linux guide](AMD/README.md) with the Python download, a chat example and a desktop preview.
 - [Mac installation and user guide](python/README.md) with chat, streaming, tool calls, images and benchmarks.
-- [Mac runtime 0.2.2rc13](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc13) for arm64 CPython 3.12. Bring your own compatible model package.
+- [Mac runtime 0.2.2rc15](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/v0.2.2rc15) for arm64 CPython 3.12. Bring your own compatible model package.
 - [Video benchmarks](#-results-at-a-glance) on Apple, Rockchip and Qualcomm devices.
 
 ## 🙏 Acknowledgements
