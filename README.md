@@ -34,6 +34,7 @@
 
 ## 🔥 News
 
+- **[2026-12-30]** **[Mac development build · SDEP](#heterogeneous-inference-on-apple-silicon)** · On M4 Max, the longest pause in an Inkling-2-Mini reply fell from **336 ms to 27 ms** while the GPU read a second prompt. Total time to complete both requests fell **14.6%** vs. Metal alone. Apps can also [require a tool or select one by name](python/README.md#choose-a-tool).
 - **[2026-12-25]** 🚀 **[Mac runtime · rc14 preview](#qwen35-4b-on-apple-silicon)** · On M4 Max, Qwen3.5-4B delivered **364.38 tokens/s** across eight streams, **56.6% more than llama.cpp**. On [1,027-token prompts](python/README.md#one-request), the first text arrived in **492 ms**, **45.3% sooner than with MLX-LM**.
 - **[2026-12-23]** [**Download the Mac wheel · 0.2.2rc13**](https://github.com/jimmy-yilong-li/CrossInfer/releases/download/v0.2.2rc13/crossinfer_runtime-0.2.2rc13-cp312-cp312-macosx_14_0_arm64.whl) · All four Qwen3.5 sizes support [tool calling](python/README.md#tool-calling) on Apple Silicon. [Installation and models](python/README.md#install)
 - **[2026-12-21]** [CrossInfer for AMD Ryzen AI · 0.1.0rc1](https://github.com/jimmy-yilong-li/CrossInfer/releases/tag/amd-v0.1.0rc1) brings local text chat to Python on Linux. The **2.49 MB wheel** includes the runtime and Python library for the Radeon 8060S. [Install](AMD/README.md#install) · [See the desktop preview](#crossinfer-desktop)
@@ -88,13 +89,28 @@ Use CPython 3.12 on x86-64 Linux with ROCm 7 and a compatible local `.cix` model
 | [Mac runtime](python/README.md) | Supported models and features |
 | --- | --- |
 | Local chat and HTTP streaming | Inkling-2-Mini, Gemma 3 4B IT, Gemma 4 E2B / E4B IT, Qwen3.5 0.8B / 2B / 4B / 9B and Nanbeige4.3-3B |
-| [Tool calling](python/README.md#tool-calling) | Inkling-2-Mini and compatible Qwen3.5 and Nanbeige packages |
+| [Tool calling](python/README.md#tool-calling) | Inkling-2-Mini and compatible Qwen3.5 and Nanbeige packages. The [December 30 build](python/README.md#choose-a-tool) adds required and named calls. |
 | [Concurrent serving](python/README.md#serve-concurrent-requests) | Run multiple streams with `--sdep`. Choose `--sdep-cache` only when clients can share prompt data. |
 | [Accelerator workload](python/README.md#monitor-work) | `crossinfer workload --watch` or `GET /v1/workload` |
 
 **AMD Ryzen AI** · The [Python preview](AMD/README.md) returns complete text replies. The development build also supports streaming HTTP responses and runs Qwen3.5, Gemma 3 and Inkling-2-Mini on the Ryzen AI Max+ 388.
 
 ## Highlights
+
+### Heterogeneous inference on Apple Silicon
+
+**Mac Studio M4 Max · December 30 development build**
+
+An Inkling-2-Mini reply was already streaming when a second client sent a 612-token synthetic prompt. SDEP let the CPU finish the reply while the GPU read the new prompt. Both answers matched the Metal-only run.
+
+| Inkling-2-Mini · two clients | Metal only | SDEP · CPU + GPU | Time saved |
+| --- | ---: | ---: | ---: |
+| Longest pause between text updates | 335.70 ms | **27.35 ms** | **91.9%** |
+| Time left to finish the first reply | 620.15 ms | **137.55 ms** | **77.8%** |
+| Time to answer the second request | 585.85 ms | **505.90 ms** | **13.6%** |
+| Elapsed time to finish both requests | 780.85 ms | **666.55 ms** | **14.6%** |
+
+For **Qwen3.5-9B**, the GPU and Neural Engine processed a 479-token prompt together. A warm one-token HTTP reply took **385.85 ms** versus **418.05 ms** on Metal alone, a **7.7%** reduction. [Mac measurements and test conditions](python/README.md#heterogeneous-serving)
 
 ### Qwen3.5-4B on Apple Silicon
 
@@ -223,7 +239,7 @@ Select a local model, start a conversation and see which accelerators are active
 
 ## 🧩 Runtime Architecture
 
-On Apple Silicon, Inkling-2-Mini can continue a reply on the CPU or GPU using the same context. The [video pipeline](#video-pipeline) shows how vision and language engines share a live stream.
+In the [rc13 download](#-quick-start), Inkling-2-Mini can continue a reply on the CPU or GPU using the same context. See the [new scheduling results](#heterogeneous-inference-on-apple-silicon) and the [video pipeline](#video-pipeline) for two ways to share work across accelerators.
 
 ```mermaid
 flowchart TB

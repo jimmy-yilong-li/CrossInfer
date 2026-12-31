@@ -8,7 +8,9 @@ CrossInfer is a lightweight runtime for inference across accelerators. On a Mac,
 
 ## Mac runtime updates
 
-**rc13 is the current download.** It supports chat, streaming, tool calls and concurrent greedy requests. The [rc14 results](#mac-studio-benchmarks) come from a preview build. The examples below mark features that require rc14.
+**[rc13](#install) is the current download.** It supports chat, streaming, tool calls and concurrent greedy requests. The rc14 preview and the December 30 development build are separate from this download.
+
+**December 30 · In development.** [SDEP keeps a reply streaming](#heterogeneous-serving) while the GPU reads a new document. Both the standard and concurrent servers can now [require a tool call or select a function by name](#choose-a-tool).
 
 | Task | rc13 | rc14 preview |
 | --- | --- | --- |
@@ -206,10 +208,24 @@ Order **A123** is currently **Shipped**.
 
 Try changing the order ID in the question to `B456`. The reply should now report **Processing**.
 
+### Choose a tool
+
+In the [order example](#look-up-an-order), set `tool_choice` on the **first** request. After your app sends the result, keep `tool_choice="none"` on the second request so the model can answer in text.
+
+| What the app needs | Value of `tool_choice` | Available in |
+| --- | --- | --- |
+| Let the model decide | `"auto"` | rc13 and later |
+| Answer without calling a tool | `"none"` | rc13 and later |
+| Call at least one declared tool | `"required"` | December 30 development build |
+| Call only the order lookup function | `{"type":"function","function":{"name":"get_order_status"}}` | December 30 development build |
+
+A named choice selects the function. To request a single call, also set `parallel_tool_calls=False` in Python. The name must match a function in `tools`. An undeclared name returns HTTP 400.
+
+For required or named choices, wait for `finish_reason="tool_calls"` before running any function. If the model finishes without a valid set of calls, the server reports `invalid_tool_output` in the JSON response or as a stream error. A length limit returns `length` with no calls. In either case, discard the whole batch.
+
 ### Handle tool responses
 
 - To request one action per turn, set `parallel_tool_calls=False` in the Python client or `"parallel_tool_calls": false` in JSON. Send the result with the original call ID before asking for another action.
-- With `tool_choice="auto"`, the model can call a function or reply directly. With `"none"`, it replies without a new call.
 - For `finish_reason="tool_calls"`, keep the assistant message and validate each function name and its arguments. Send one `role="tool"` message per call. Copy its `id` into `tool_call_id` so each result stays attached to the right request, even if the functions finish out of order.
 - For streaming, collect the completed calls before executing them. If the response ends with `length`, discard the partial turn and retry with a larger `max_tokens` budget.
 
@@ -268,7 +284,30 @@ For a single JSON sample, run `crossinfer workload --port 8080 --json` or `curl 
 
 Compared with the [current download, rc13](#install), the **rc14 preview** raised Qwen3.5-4B throughput by **5.0%** across eight streams and cut the wait for first text by **21.8%** on a single 1,027-token request.
 
-[Eight clients](#eight-concurrent-requests) · [One request](#one-request) · [Concurrent sampling](#concurrent-sampling) · [Inkling vs. Splash](#inkling-2-mini) · [Gemma vs. llama.cpp and Ollama](#gemma-4-e4b-it) · [Qwen vs. Ollama](#qwen35-9b) · [Earlier builds](#development-history)
+[Heterogeneous serving](#heterogeneous-serving) · [Eight clients](#eight-concurrent-requests) · [One request](#one-request) · [Concurrent sampling](#concurrent-sampling) · [Inkling vs. Splash](#inkling-2-mini) · [Gemma vs. llama.cpp and Ollama](#gemma-4-e4b-it) · [Qwen vs. Ollama](#qwen35-9b) · [Earlier builds](#development-history)
+
+### Heterogeneous serving
+
+**December 30 development build · Inkling-2-Mini.** One client streamed a 15-token answer. After the ninth text update, a second client submitted a 612-token synthetic prompt for a one-token reply. With SDEP, the CPU finished the first answer while the GPU read the new prompt. We alternated the two modes on the same Mac with prompt reuse off. Each cell is the median of four runs.
+
+| Client observation | Metal only | SDEP · CPU + GPU |
+| --- | ---: | ---: |
+| Longest gap between text updates | 335.70 ms | **27.35 ms** |
+| First reply, from the ninth update to completion | 620.15 ms | **137.55 ms** |
+| Second reply, from submission to completion | 585.85 ms | **505.90 ms** |
+| Both replies, from the first submission to the last completion | 780.85 ms | **666.55 ms** |
+
+Both answers matched in all four pairs. In a separate [named tool](#choose-a-tool) test, the second client requested a lookup for slot `"001"`. Both modes preserved the leading zeros. In the final replay, the first stream finished **202 ms** after the ninth update with SDEP, compared with **636 ms** on Metal alone.
+
+**Qwen3.5 · One warm HTTP request.** The GPU and Neural Engine worked together on a 479-token prompt. Each request generated one token. The medians below cover six warm requests per configuration with the same model package and no prompt reuse. They include HTTP and tokenization.
+
+| Model | Metal only | GPU + Neural Engine | Time saved |
+| --- | ---: | ---: | ---: |
+| Qwen3.5-2B | 90.95 ms | **85.30 ms** | **6.2%** |
+| Qwen3.5-4B | 227.95 ms | **218.75 ms** | **4.0%** |
+| Qwen3.5-9B | 418.05 ms | **385.85 ms** | **7.7%** |
+
+These tests measure the effect of sharing work across accelerators on one Mac. The tables below compare released and preview builds with other inference engines.
 
 ### Eight concurrent requests
 
